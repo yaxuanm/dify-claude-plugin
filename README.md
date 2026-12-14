@@ -1,8 +1,8 @@
-# Dify for Claude Code
+# Dify for Claude Code and Codex
 
-Build, test and publish [Dify](https://dify.ai) apps without leaving Claude Code.
+Build, test and publish [Dify](https://dify.ai) apps without leaving Claude Code or Codex.
 
-Connect your Dify workspace (Dify Cloud or self-hosted), describe the app you need in plain words, and Claude builds a working Workflow or Chatflow app in your workspace, runs test cases against it, and publishes it when you say yes.
+Connect your Dify workspace (Dify Cloud or self-hosted), describe the app you need in plain words, and the agent builds a working Workflow or Chatflow app in your workspace, runs test cases against it, and publishes it when you say yes.
 
 > Status: beta (v0.6.0).
 
@@ -22,7 +22,7 @@ Claude also uses these skills on its own when you mention Dify or ask to build a
 
 ## Requirements
 
-- Claude Code running **on your own computer** (CLI, desktop or IDE extension). In a cloud session (Claude Code on the web, or a cloud session started from the desktop or phone app) the plugin runs in a remote sandbox: it cannot see the difyctl, sign-in or Dify on your computer, so the plugin does not work there. `/dify:setup` and `/dify:doctor` detect it and tell you to switch the session to Local.
+- Claude Code or Codex running **on your own computer** (CLI, desktop or IDE extension). In a cloud session (Claude Code on the web, or a cloud session started from the desktop or phone app) the plugin runs in a remote sandbox: it cannot see the difyctl, sign-in or Dify on your computer, so the plugin does not work there. `/dify:setup` and `/dify:doctor` detect it and tell you to switch the session to Local.
 - A Dify account: [Dify Cloud](https://cloud.dify.ai) (free sign-up) or a self-hosted / Enterprise server ([Docker install](https://docs.dify.ai/getting-started/install-self-hosted)). No Dify yet? `/dify:setup` walks you through getting one.
 - Only on self-hosted servers without the official API: Chrome, Edge, Brave or Chromium on the same machine, for the one-time sign-in window.
 - Python 3 for the offline DSL check and the API helper (the DSL check in the fallback path needs PyYAML).
@@ -45,7 +45,18 @@ claude plugin marketplace add yaxuanm/dify-claude-plugin
 claude plugin install dify@dify-plugins
 ```
 
-Or let your agent do it: tell it "Install the Dify plugin by following https://raw.githubusercontent.com/yaxuanm/dify-claude-plugin/main/docs/install-for-agents.md". It installs the plugin and difyctl, then hands you to `/dify:setup`.
+### Codex
+
+```bash
+codex plugin marketplace add yaxuanm/dify-claude-plugin
+codex plugin add dify@dify-plugins
+```
+
+Start a new Codex session, then ask "Connect Codex to my Dify workspace", or type `$` and pick the setup skill. Codex asks you to approve commands that reach Dify, because its sandbox blocks network access by default.
+
+### Let your agent install it
+
+In Claude Code, let your agent do it: tell it "Install the Dify plugin by following https://raw.githubusercontent.com/yaxuanm/dify-claude-plugin/main/docs/install-for-agents.md". It installs the plugin and difyctl, then hands you to `/dify:setup`.
 
 ## Quick start
 
@@ -84,6 +95,7 @@ The plugin collects no data of its own. `difyctl` and the plugin's scripts talk 
 ```bash
 claude --plugin-dir .                         # try the plugin without installing
 claude plugin validate . --profile directory  # the checks the plugin directory runs
+python3 scripts/check_manifests.py            # Claude Code and Codex manifests agree
 sh scripts/sync-difyctl-skill.sh              # refresh skills/difyctl from langgenius/dify
 ```
 
@@ -92,6 +104,8 @@ Layout:
 ```text
 .claude-plugin/plugin.json        plugin manifest
 .claude-plugin/marketplace.json   makes this repo installable as a marketplace
+.codex-plugin/plugin.json         Codex plugin manifest
+.agents/plugins/marketplace.json  makes this repo installable as a Codex marketplace
 skills/setup/                     /dify:setup
 skills/new-app/                   /dify:new-app
 skills/test-app/                  /dify:test-app

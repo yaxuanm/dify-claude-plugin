@@ -6,6 +6,8 @@ argument-hint: '[server-url]'
 
 # Dify plugin self-check
 
+**In Codex**, read [`../setup/references/codex.md`](../setup/references/codex.md) first: it says how to find the plugin folder and what differs. In Claude Code, skip it.
+
 Run, with the server URL if the user gave one (`$ARGUMENTS`):
 
 ```bash

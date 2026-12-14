@@ -1,10 +1,12 @@
 ---
 name: setup
-description: 'Connect Claude Code to a Dify workspace (Dify Cloud or self-hosted). Detects what the server supports and picks the path itself: difyctl when the server has the official /openapi/v1 API, otherwise a console sign-in. Use when the user runs /dify:setup, asks to connect, log in to, log out of or switch Dify accounts, or when any Dify task finds no working connection.'
+description: 'Connect Claude Code or Codex to a Dify workspace (Dify Cloud or self-hosted). Detects what the server supports and picks the path itself: difyctl when the server has the official /openapi/v1 API, otherwise a console sign-in. Use when the user runs /dify:setup, asks to connect, log in to, log out of or switch Dify accounts, or when any Dify task finds no working connection.'
 argument-hint: '[server-url]'
 ---
 
 # Connect to Dify
+
+**In Codex**, read [`references/codex.md`](references/codex.md) first: it says how to find the plugin folder and what differs. In Claude Code, skip it.
 
 Goal: the user is signed in and has a workspace selected, without opening the Dify console, and without having to know which path the plugin uses.
 

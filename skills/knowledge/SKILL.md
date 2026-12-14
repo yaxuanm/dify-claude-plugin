@@ -6,6 +6,8 @@ argument-hint: '[folder or files]'
 
 # Build a Dify knowledge base from local files
 
+**In Codex**, read [`../setup/references/codex.md`](../setup/references/codex.md) first: it says how to find the plugin folder and what differs. In Claude Code, skip it.
+
 The helper is `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/dify_api.py"`, written below as `dify_api`.
 
 ## 1. Key

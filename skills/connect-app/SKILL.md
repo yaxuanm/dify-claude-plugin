@@ -1,10 +1,12 @@
 ---
 name: connect-app
-description: 'Use a published Dify app (Workflow, Chatflow or Agent) as a tool inside Claude Code, through the MCP server Dify gives every app. Works on Dify Cloud and self-hosted. Use when the user runs /dify:connect-app, or wants Claude Code to call, run or query one of their Dify apps, workflows, agents or knowledge-base Q&A bots.'
+description: 'Use a published Dify app (Workflow, Chatflow or Agent) as a tool inside Claude Code or Codex, through the MCP server Dify gives every app. Works on Dify Cloud and self-hosted. Use when the user runs /dify:connect-app, or wants Claude Code or Codex to call, run or query one of their Dify apps, workflows, agents or knowledge-base Q&A bots.'
 argument-hint: '[app name]'
 ---
 
 # Connect a Dify app to Claude Code
+
+**In Codex**, read [`../setup/references/codex.md`](../setup/references/codex.md) first: it says how to find the plugin folder and what differs. In Claude Code, skip it.
 
 Goal: one of the user's Dify apps becomes a tool Claude can call in this and later sessions. Typical uses: ask the company knowledge-base bot, run a review or extraction workflow on files in the repo, trigger an internal automation.
 
@@ -39,11 +41,19 @@ Give the user this to run in **their own terminal** (bash or zsh). It asks for t
 printf 'Dify MCP Server URL: '; read -rs U; echo; case "$U" in */mcp/server/*/mcp) claude mcp add --transport http --scope user dify-<app-slug> "$U" ;; *) echo "That does not look like a Dify MCP Server URL (…/mcp/server/<code>/mcp)" ;; esac; unset U
 ```
 
-Swap `--scope user` for `--scope local` if they chose this project only. Wait for them to say it is done.
+In Codex there are no scopes; the server is added for all the user's projects. Give them this instead:
+
+```bash
+printf 'Dify MCP Server URL: '; read -rs U; echo; case "$U" in */mcp/server/*/mcp) codex mcp add dify-<app-slug> --url "$U" ;; *) echo "That does not look like a Dify MCP Server URL (…/mcp/server/<code>/mcp)" ;; esac; unset U
+```
+
+If they only have the ChatGPT desktop app and `codex` is not found, its bundled copy is `/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex` on a Mac.
+
+In Claude Code, swap `--scope user` for `--scope local` if they chose this project only. Wait for them to say it is done.
 
 ## 3. Load and test
 
-Tell the user to run `/mcp` (or restart Claude Code) so the new server loads, then check that `dify-<app-slug>` shows as connected.
+Tell the user to run `/mcp` (or restart Claude Code) so the new server loads, then check that `dify-<app-slug>` shows as connected. In Codex, they start a new session, and `codex mcp list` shows the server.
 
 Then make one real call with an input that matches the app's purpose, and show the result. If the call fails:
 
@@ -55,4 +65,4 @@ Then make one real call with an input that matches the app's purpose, and show t
 
 Summarize: which app is connected, under what name, in which scope, and one example prompt the user can use, for example "Ask dify-policy-bot what the refund window is for annual plans."
 
-To remove it later: `claude mcp remove dify-<app-slug> --scope <scope>`.
+To remove it later: `claude mcp remove dify-<app-slug> --scope <scope>`, or in Codex `codex mcp remove dify-<app-slug>`.

@@ -49,7 +49,7 @@ def main():
         creds.clear()
     text = (r.stdout or r.stderr or "").strip()
     if r.returncode == 0:
-        print("Saved. Go back to Claude Code and reply \"done\".")
+        print("Saved. Go back to your chat and reply \"done\".")
     else:
         print("Dify did not accept it; nothing was saved. Server message:")
         print(text[:2000])

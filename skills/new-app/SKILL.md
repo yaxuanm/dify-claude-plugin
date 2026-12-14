@@ -6,6 +6,8 @@ argument-hint: '<what the app should do>'
 
 # Build a new Dify app, end to end
 
+**In Codex**, read [`../setup/references/codex.md`](../setup/references/codex.md) first: it says how to find the plugin folder and what differs. In Claude Code, skip it.
+
 Goal: the user describes what they need and ends up with a Dify app that is built in their workspace, has passed real test cases, and, on their yes, is published with a web link and an API key. The user never has to open the Dify console.
 
 The user's request: $ARGUMENTS

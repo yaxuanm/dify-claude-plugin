@@ -1,0 +1,20 @@
+{
+  "name": "dify-plugins",
+  "interface": {
+    "displayName": "Dify plugins"
+  },
+  "plugins": [
+    {
+      "name": "dify",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}
