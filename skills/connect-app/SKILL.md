@@ -39,19 +39,19 @@ Ask where it should be available:
 - **This project only, just me**: `--scope local`.
 - Do not use `--scope project` unless the user insists: it writes the URL into `.mcp.json`, which is usually committed and would leak access to the app.
 
-Give the user this to run in **their own terminal** (bash or zsh). It asks for the URL without echoing it and never shows it to Claude:
+Give the user this to run in **their own terminal window** (Terminal, iTerm, PowerShell), with the plugin's real path written out (`echo "${CLAUDE_PLUGIN_ROOT}"` prints it) and, on Windows, `py -3` in place of `python3`. Say plainly that Claude Code's `!` prompt will not work: the command asks for the URL with hidden input, which `!` cannot give it, and it stops with an error there instead of adding anything.
 
 ```bash
-printf 'Dify MCP Server URL: '; read -rs U; echo; case "$U" in */mcp/server/*/mcp) claude mcp add --transport http --scope user dify-<app-slug> "$U" ;; *) echo "That does not look like a Dify MCP Server URL (…/mcp/server/<code>/mcp)" ;; esac; unset U
+python3 "<plugin root>/scripts/add_mcp_server.py" dify-<app-slug> --scope user
 ```
 
-In Codex there are no scopes; the server is added for all the user's projects. Give them this instead:
+It checks the URL's shape, runs `claude mcp add` and prints only `Added MCP server dify-<app-slug>`: the URL never shows on screen, in the shell history or in the output (`claude mcp add` on its own prints the whole URL, which an agent reading the terminal would then see). In Codex there are no scopes; the server is added for all the user's projects. Give them this instead:
 
 ```bash
-printf 'Dify MCP Server URL: '; read -rs U; echo; case "$U" in */mcp/server/*/mcp) codex mcp add dify-<app-slug> --url "$U" ;; *) echo "That does not look like a Dify MCP Server URL (…/mcp/server/<code>/mcp)" ;; esac; unset U
+python3 "<plugin root>/scripts/add_mcp_server.py" dify-<app-slug> --agent codex
 ```
 
-If they only have the ChatGPT desktop app and `codex` is not found, its bundled copy is `/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex` on a Mac.
+If they only have the ChatGPT desktop app and `codex` is not found, add `--bin /Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex` (its bundled copy on a Mac).
 
 In Claude Code, swap `--scope user` for `--scope local` if they chose this project only. Wait for them to say it is done.
 

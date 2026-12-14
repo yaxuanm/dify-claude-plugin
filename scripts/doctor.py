@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """doctor.py: one read-only health report for the Dify plugin.
 
-Combines the server check (dify_console.py detect), the difyctl install check
-(difyctl-status.sh), sign-in state, current workspace, available LLMs and the
+Combines the server check (dify_server.py detect), the difyctl install check
+(difyctl_setup.py status), sign-in state, current workspace, available LLMs and the
 saved API keys (masked). It changes nothing, logs in to nothing and never
 prints a secret. Prints one JSON object.
 
@@ -12,7 +12,6 @@ import json
 import os
 import pathlib
 import re
-import shutil
 import subprocess
 import sys
 
@@ -20,6 +19,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 from cli_result import query  # noqa: E402
+import difyctl_setup  # noqa: E402
 
 
 def run(cmd, timeout=60):
@@ -142,7 +142,7 @@ def main():
 
     # First: is this the user's own computer? In a cloud sandbox nothing on their computer is reachable,
     # so "not installed / not signed in" would be misleading.
-    where, _ = py("dify_console.py", "where")
+    where, _ = py("dify_server.py", "where")
     report["runtime"] = where
     remote = bool((where or {}).get("remote"))
     if remote:
@@ -156,8 +156,8 @@ def main():
     except (OSError, ValueError):
         pass
 
-    status, err = run(["sh", str(HERE / "difyctl-status.sh")])
-    report["difyctl"] = status or {"error": err}
+    status = difyctl_setup.status()
+    report["difyctl"] = status
     if (status or {}).get("error"):
         hint = (": a sandbox is blocking its config folder; run this again outside the sandbox, with the user's approval"
                 if "EPERM" in status["error"] or os.environ.get("CODEX_SANDBOX") else "")
@@ -168,16 +168,11 @@ def main():
     outdated = bool(difyctl) and not status.get("error") and not status.get("skill_install_supported")
     number = re.search(r"\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.]+)?", str((status or {}).get("version") or ""))
     upgrade_first = (f"difyctl {number.group(0) + ' ' if number else ''}is too old for this plugin: upgrade it first "
-                     "(run /dify:setup, which upgrades it and then signs you in; or run scripts/install-difyctl.sh). "
+                     "(run /dify:setup, which upgrades it and then signs you in; or run scripts/difyctl_setup.py install). "
                      "Sign-in was not checked, because this version signs in differently")
 
-    # Which server: argument, else the console session, else ask.
-    state_file = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", pathlib.Path.home() / ".config")) / "dify-claude-plugin" / "console.json"
-    try:
-        console_server = json.loads(state_file.read_text()).get("current")
-    except (OSError, ValueError):
-        console_server = None
-    server = server_arg or os.environ.get("DIFY_SERVER") or console_server
+    # Which server: argument, else DIFY_SERVER, else the one difyctl is signed in to (below), else ask.
+    server = server_arg or os.environ.get("DIFY_SERVER")
 
     resume, resume_error = None, None
     if difyctl and not outdated and not (os.environ.get("DIFY_SERVER") and os.environ.get("DIFY_TOKEN")):
@@ -197,7 +192,7 @@ def main():
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return
 
-    detect, err = py("dify_console.py", "detect", server)
+    detect, err = py("dify_server.py", "detect", server)
     if not detect:
         problems.append(f"server check failed: {err}")
         print(json.dumps(report, ensure_ascii=False, indent=2))
@@ -224,33 +219,24 @@ def main():
         else:
             if not status.get("error"):  # if it cannot run at all, that is the problem to fix, not the sign-in
                 check_workspace(report, difyctl, resume, resume_error)
-    else:  # console path
-        who, err = py("dify_console.py", "whoami")
-        if who and not who.get("error") and (who.get("server") or "").rstrip("/") == report["server"]:
-            report["signed_in"] = True
-            report["account"] = who.get("email")
-            report["workspace"] = who.get("workspace")
-            models, err = py("dify_console.py", "models")
-            if models and not models.get("error"):
-                report["models"] = {"active_count": models.get("active_count"),
-                                    "active": [f"{m.get('provider')}/{m.get('model')}" for m in models.get("models") or []
-                                               if m.get("status") == "active"][:20],
-                                    "default": models.get("default")}
-            else:
-                problems.append("Could not list console models. Check workspace permissions and connectivity.")
-        else:
-            problems.append("not signed in to this server: run /dify:setup (opens a sign-in window)")
+    else:  # "upgrade": a Dify answered, without the official API
+        problems.append(detect.get("next"))
 
     # difyctl reads commands from the server, but an older client can miss newer flags and fixes.
     cver, sver = (report["difyctl"] or {}).get("version"), (report.get("detect") or {}).get("openapi_version")
     if isinstance(sver, dict):  # detect returns the whole /_version body: {"version": "1.20.0", ...}
         sver = sver.get("version")
     if difyctl and not outdated and version_tuple(cver or "") and version_tuple(sver or "") and version_tuple(cver) < version_tuple(sver):
-        problems.append(f"difyctl {cver} is older than the server ({sver}): re-run "
-                        "scripts/install-difyctl.sh, or /dify:setup, to upgrade")
+        problems.append(f"difyctl {cver} is older than the server ({sver}): run /dify:setup, "
+                        "or scripts/difyctl_setup.py install, to upgrade")
+    elif difyctl and not outdated and version_tuple(cver or "") and version_tuple(cver) < version_tuple(difyctl_setup.PIN):
+        problems.append(f"difyctl {cver} is older than the version this plugin is tested with ({difyctl_setup.PIN}): "
+                        "run /dify:setup, or scripts/difyctl_setup.py install, to upgrade")
 
     if report["signed_in"] and report["models"].get("active_count") == 0:
-        problems.append("the workspace has no active LLM: run /dify:setup to add a model provider")
+        problems.append("the workspace has no active LLM, so apps cannot run: add a model provider now. Claude installs the "
+                        "provider's official plugin (for OpenAI: langgenius/openai) and you type its API key in your own terminal; "
+                        "follow skills/setup/references/models.md")
 
     keys, _ = py("dify_api.py", "key", "list")
     report["keys"] = (keys or {}).get("keys", [])

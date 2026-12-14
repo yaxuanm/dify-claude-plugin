@@ -10,7 +10,9 @@ argument-hint: '[key alias] [cases file]'
 
 Talk to the user in the language of their latest request, from the first reply to the last: questions, tables, summaries, status lines and error reports. These instructions and the command output are in English; that is not a reason to switch.
 
-The helper is `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/dify_api.py"` (standard library only). Every command prints JSON. Below it is written as `dify_api`.
+The helper is `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/dify_api.py"` (standard library only). Every command prints JSON. Below it is written as `dify_api`. On Windows use the Python command the `setup` skill found (`py -3` where `python3` is missing), here and in the commands you give the user.
+
+**If the sign-in stops working partway** (`auth_expired`, `not_logged_in` or HTTP 401 from difyctl), stop. Do not retry with another account, token or workspace, and do not report it as a network or permission problem. Tell the user their Dify sign-in has expired, run the `setup` skill to sign in again to the same server, then continue from the step that failed. A `401` from `dify_api` means the saved API key was revoked or belongs to another server: say so and have the user save a new one, as below. A `403` or `access_denied` is a permission, plan or access setting: report it as it is.
 
 If difyctl is signed in to the user's server (see the `setup` skill), prefer its own run and test commands instead: they also reach drafts. This skill is for published apps reachable by API key, for example someone else's app or a server you are not signed in to.
 
@@ -30,7 +32,7 @@ Check `dify_api key list` for the intended API base and workspace. A saved alias
 
 For each `dify_api app` command below append `--expect-base-url <api-base>` and, when the workspace is known, `--expect-workspace-id <id>`. Pass `--workspace-id <id>` when saving the key. For a legacy unbound alias, confirm the target before reuse. If the workspace cannot be verified, use a fresh alias bound to the intended workspace before writing. Never fall back to a different server because its key is available.
 
-Run `dify_api key list`. If no alias fits and the session is signed in through the console path (`setup` skill, Path B), create one without the console: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/dify_console.py" api-key <app_id> --alias <alias>` (look up the id with `... dify_console.py apps`). Otherwise ask the user to create a key for the app (in Dify: the app's **API Access** page → **API Key**) and save it **in their own terminal**, so the key never enters the chat:
+Run `dify_api key list`. If no alias fits, ask the user to create a key for the app (in Dify: open `<server>/app/<app_id>/access-point` (Dify 1.20 and later; on older servers `<server>/app/<app_id>/overview`), where the **Service API** card has the **API Key** button. Write the link out with the real server and app id (Dify Cloud: `https://cloud.dify.ai`); do not guess other paths such as `/develop`, which return 404) and save it **in their own terminal**, so the key never enters the chat:
 
 ```bash
 python3 "<plugin root>/scripts/dify_api.py" key set <alias>                 # Dify Cloud
@@ -69,6 +71,6 @@ Report a table: case, verdict, and one line on why. Keep token and time figures 
 
 - Workflow: `dify_api app run-detail <alias> <workflow_run_id>` for status, outputs and error; `dify_api app logs <alias> --status failed` for recent failures from any caller.
 - Chat: look at `answer`, `error` and `retriever_resources` (which documents the knowledge base returned).
-- Find the cause: prompt, missing input, model error, empty retrieval, wrong branch. Propose the smallest fix. If the app was built from a DSL in this folder, change the file, check it with `scripts/validate_dsl.py`, and re-import (difyctl, or `dify_console.py` on servers without the official API), then run the cases again.
+- Find the cause: prompt, missing input, model error, empty retrieval, wrong branch. Propose the smallest fix. If the app was built from a DSL in this folder, change the file, check it with `scripts/validate_dsl.py`, and re-import with difyctl, then run the cases again.
 
 Never change or publish the user's app without their yes.

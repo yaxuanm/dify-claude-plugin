@@ -11,9 +11,9 @@
   "plugins": [
     {
       "name": "dify",
-      "source": "./",
+      "source": {"source": "github", "repo": "yaxuanm/dify-claude-plugin", "ref": "v0.7.0"},
       "description": "Build, test and publish Dify apps from Claude Code with the official difyctl CLI.",
-      "version": "0.6.9",
+      "version": "0.7.0",
       "category": "development",
       "tags": ["dify", "workflow", "chatflow", "llm-apps", "agents"]
     }

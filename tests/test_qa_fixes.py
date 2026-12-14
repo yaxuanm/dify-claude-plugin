@@ -1,7 +1,6 @@
 """Offline tests for the QA fixes and for how they work together with the credential guards."""
 import contextlib
 import io
-import json
 import os
 from pathlib import Path
 import sys
@@ -12,7 +11,7 @@ from unittest.mock import Mock, patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import dify_api
-import dify_console
+import dify_server
 import doctor
 import validate_dsl
 
@@ -32,6 +31,7 @@ class QaFixes(unittest.TestCase):
         buf = io.StringIO()
         with patch.object(sys, "argv", ["dify_api.py", "key", "set", *args]), patch.object(sys, "stdin", Pipe("app-fixture\n")), \
              patch.object(dify_api, "load_keys", return_value=saved), patch.object(dify_api, "save_keys"), \
+             patch.object(dify_api, "try_key", return_value="not checked in tests"), \
              contextlib.redirect_stdout(buf), contextlib.suppress(SystemExit):
             dify_api.main()
         return saved
@@ -59,7 +59,7 @@ class QaFixes(unittest.TestCase):
         for given, want in (("localhost", "http://localhost"), ("http://localhost/install", "http://localhost"),
                             ("https://cloud.dify.ai/app/x/workflow", "https://cloud.dify.ai"),
                             ("cloud.dify.ai", "https://cloud.dify.ai"), ("not a url", "")):
-            self.assertEqual(dify_console.norm_server(given), want)
+            self.assertEqual(dify_server.norm_server(given), want)
 
     def test_secret_patterns(self):
         def hit(text):

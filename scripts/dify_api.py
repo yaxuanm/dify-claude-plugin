@@ -26,7 +26,10 @@ Apps (app key)
 Knowledge (dataset key)
   kb list <alias>
   kb create <alias> --name NAME [--description TEXT] [--embedding-model M --embedding-provider P]
-  kb add <alias> <dataset_id> <path> [<path> ...]   .txt/.md as text, others as file upload
+  kb add <alias> <dataset_id> <path> [<path> ...] [--chunk-separator S] [--chunk-size N] [--chunk-overlap N]
+                                     .txt/.md as text, others as file upload; Dify's automatic
+                                     chunking unless a --chunk-* option is given
+  kb delete <alias> <dataset_id> --confirm-name NAME   delete a knowledge base and its documents
   kb status <alias> <dataset_id> <batch>
   kb retrieve <alias> <dataset_id> --query TEXT [--top-k N]
 
@@ -155,6 +158,11 @@ def request(cfg, method, path, body=None, query=None, stream=False, multipart=No
             fail(f"HTTP {e.code} from {method} {path}: {cfg['base_url']} answered with a web page, not the Dify API",
                  http_status=e.code, hint="check the key's base URL: it is the server address followed by /v1 "
                  "(Dify Cloud: https://api.dify.ai/v1). Save the key again with the right --base-url")
+        if e.code == 429 or (e.code == 403 and "rate limit" in json.dumps(detail).lower()):
+            # Dify Cloud answers a plan's Knowledge API rate limit with 403 "forbidden", which reads like a bad key.
+            fail(f"rate limited: HTTP {e.code} from {method} {path}. The key is fine; the plan allows only so many "
+                 "requests a minute", http_status=e.code, rate_limited=True, server=detail,
+                 hint="wait about a minute and run it again; space out repeated calls")
         fail(f"HTTP {e.code} from {method} {path}", http_status=e.code, server=detail)
     except urllib.error.URLError as e:
         fail(f"cannot reach {cfg['base_url']}: {e.reason}")
@@ -359,6 +367,18 @@ def read_text_file(path):
     fail("cannot tell the text encoding; save the file as UTF-8 and try again")
 
 
+def process_rule(a):
+    """Dify's automatic chunking, or a custom one when any --chunk-* option is given."""
+    if a.chunk_separator is None and a.chunk_size is None and a.chunk_overlap is None:
+        return {"mode": "automatic"}
+    return {"mode": "custom", "rules": {
+        "pre_processing_rules": [{"id": "remove_extra_spaces", "enabled": True},
+                                 {"id": "remove_urls_emails", "enabled": False}],
+        # Dify turns a typed "\n" into a newline, so "\n## " splits Markdown at each level-2 heading.
+        "segmentation": {"separator": a.chunk_separator if a.chunk_separator is not None else "\n\n",
+                         "max_tokens": a.chunk_size or 500, "chunk_overlap": a.chunk_overlap or 0}}}
+
+
 def cmd_kb(a):
     cfg = checked_key(a)
     if a.action == "list":
@@ -378,7 +398,7 @@ def cmd_kb(a):
         added, failed = [], []
         for p in a.paths:  # one bad file must not lose the batch ids of the files already uploaded
             path = pathlib.Path(p)
-            settings = {"indexing_technique": "high_quality", "process_rule": {"mode": "automatic"}}
+            settings = {"indexing_technique": "high_quality", "process_rule": process_rule(a)}
             try:
                 if not path.is_file():
                     fail("not a file")
@@ -405,6 +425,14 @@ def cmd_kb(a):
                 row["read_as"] = encoding
             added.append(row)
         out({"added": added, "failed": failed}, 1 if failed else 0)
+    if a.action == "delete":
+        # Deleting is permanent, so the caller names the knowledge base twice: by id and by its current name.
+        d = request(cfg, "GET", f"/datasets/{a.dataset_id}")
+        if d.get("name") != a.confirm_name:
+            fail(f"not deleted: knowledge base {a.dataset_id} is named {d.get('name')!r}, not {a.confirm_name!r}",
+                 hint="pass its exact current name with --confirm-name")
+        request(cfg, "DELETE", f"/datasets/{a.dataset_id}")
+        out({"deleted": a.dataset_id, "name": d.get("name"), "documents": d.get("document_count")})
     if a.action == "status":
         r = request(cfg, "GET", f"/datasets/{a.dataset_id}/documents/{a.batch}/indexing-status")
         out({"documents": [{k: d.get(k) for k in ("id", "indexing_status", "completed_segments", "total_segments", "error")}
@@ -422,6 +450,20 @@ def cmd_kb(a):
 
 
 # ---------- keys ----------
+
+def try_key(cfg):
+    """One read-only call that the key's kind allows: does the server accept it?"""
+    key = cfg.get("key") or ""
+    path, query = ("/datasets", {"page": 1, "limit": 1}) if key.startswith("dataset-") else ("/info", None)
+    try:
+        request(cfg, "GET", path, query=query, timeout=20)
+        return "the server accepts this key"
+    except Failure as e:
+        status = e.detail.get("http_status")
+        if status in (401, 403) and not e.detail.get("rate_limited"):
+            return f"the server refused this key (HTTP {status}); check you copied all of it and the --base-url"
+        return f"not verified ({e.detail.get('message')})"
+
 
 def cmd_key(a):
     keys = load_keys()
@@ -446,7 +488,12 @@ def cmd_key(a):
         if a.workspace_id:
             keys[a.alias]["workspace_id"] = a.workspace_id
         save_keys(keys)
-        out({"saved": a.alias, "base_url": keys[a.alias]["base_url"], "key": mask(key), "file": str(KEYS_FILE)})
+        check = try_key(keys[a.alias])
+        # The JSON goes to stdout for the agent; this line is for the person at the terminal.
+        print(f"Saved as {a.alias!r} ({mask(key)}) in {KEYS_FILE}. Check: {check}. "
+              "Go back to the chat and reply \"done\".", file=sys.stderr)
+        out({"saved": a.alias, "base_url": keys[a.alias]["base_url"], "key": mask(key), "file": str(KEYS_FILE),
+             "check": check})
     if a.action == "list":
         out({"keys": [{"alias": k, "base_url": v.get("base_url"), "workspace_id": v.get("workspace_id"),
                        "key": mask(v.get("key") or "")} for k, v in sorted(keys.items()) if isinstance(v, dict)]})
@@ -481,6 +528,11 @@ def main():
     x.add_argument("--embedding-model", help="embedding model name; default: the workspace default")
     x.add_argument("--embedding-provider", help="its provider, e.g. langgenius/openai/openai")
     x = kb.add_parser("add"); x.add_argument("alias"); x.add_argument("dataset_id"); x.add_argument("paths", nargs="+")
+    x.add_argument("--chunk-separator", help='split chunks at this text, e.g. "\\n## " for Markdown headings (default: Dify\'s automatic rules)')
+    x.add_argument("--chunk-size", type=int, help="largest chunk, in tokens (custom chunking; default 500)")
+    x.add_argument("--chunk-overlap", type=int, help="tokens shared by neighbouring chunks (custom chunking; default 0)")
+    x = kb.add_parser("delete"); x.add_argument("alias"); x.add_argument("dataset_id")
+    x.add_argument("--confirm-name", required=True, help="the knowledge base's exact current name; nothing is deleted if it differs")
     x = kb.add_parser("status"); x.add_argument("alias"); x.add_argument("dataset_id"); x.add_argument("batch")
     x = kb.add_parser("retrieve"); x.add_argument("alias"); x.add_argument("dataset_id"); x.add_argument("--query", required=True); x.add_argument("--top-k", type=int)
 

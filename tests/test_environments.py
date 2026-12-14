@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import cli_result
 import dify_api
-import dify_console
+import dify_server
 import doctor
 import model_status
 
@@ -53,8 +53,8 @@ class Environments(unittest.TestCase):
 
     def test_environment_override(self):
         os.environ.update(DIFY_SERVER=LOCAL, DIFY_TOKEN="fixture")
-        with patch.object(dify_console, "probe", return_value=(200, {})):
-            detect = capture(dify_console.cmd_detect, Mock(server=CLOUD))
+        with patch.object(dify_server, "probe", return_value=(200, {})):
+            detect = capture(dify_server.cmd_detect, Mock(server=CLOUD))
         self.assertTrue(detect["env_server_mismatch"])
         self.assertFalse(detect["env_token"])
         self.report["detect"] = detect
@@ -132,15 +132,6 @@ class Environments(unittest.TestCase):
         cfg = {"base_url":CLOUD,"workspace_id":"A"}
         with patch.object(dify_api,"resolve",return_value=cfg):
             self.assertEqual(dify_api.checked_key(Mock(expect_base_url=CLOUD+"/",expect_workspace_id="A")),cfg)
-
-    def test_prevent_console_overwrite(self):
-        client = Mock()
-        client.call.return_value = {"workspaces":[{"current":True,"id":"A"}]}
-        with patch.object(dify_console,"current",return_value=client), \
-             patch.object(dify_api,"load_keys",return_value={"kb":{"base_url":LOCAL}}):
-            with self.assertRaises(dify_api.Failure):
-                dify_console.cmd_kb_key(Mock(alias="kb"))
-        client.call.assert_called_once_with("GET","/workspaces")
 
     def test_prevent_interactive_overwrite(self):
         with patch.object(dify_api,"load_keys",return_value={"kb":{"base_url":LOCAL}}), \

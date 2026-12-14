@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that the Claude Code and Codex manifests agree. Run before each release.
+"""Check that the Claude Code and Codex manifests, the release tag and the difyctl pin agree. Run before each release.
 
 usage: python3 scripts/check_manifests.py    (exit 1 and a list when something differs)
 """
@@ -38,6 +38,22 @@ same("marketplace name", claude_market.get("name"), codex_market.get("name"))
 same("marketplace plugins", [p["name"] for p in claude_market["plugins"]], [p["name"] for p in codex_market["plugins"]])
 for p in claude_market["plugins"]:
     same(f"marketplace version of {p['name']}", p.get("version"), claude.get("version"))
+    # Released installs follow the tag, never main: the entry must point at this version's tag.
+    src = p.get("source")
+    if not isinstance(src, dict) or src.get("source") != "github":
+        errors.append(f"marketplace source of {p['name']}: must be a github source pinned to a release tag")
+    else:
+        same(f"marketplace source.repo of {p['name']}", src.get("repo"), claude.get("repository", "").replace("https://github.com/", "", 1))
+        same(f"marketplace source.ref of {p['name']}", src.get("ref"), f"v{claude.get('version')}")
+
+# The difyctl the plugin installs: one checked build for every platform it supports.
+sys.path.insert(0, str(ROOT / "scripts"))
+import difyctl_setup  # noqa: E402
+if set(difyctl_setup.HASHES) != {"darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64", "windows-x64"}:
+    errors.append(f"difyctl_setup.HASHES: platforms {sorted(difyctl_setup.HASHES)}")
+for target, digest in difyctl_setup.HASHES.items():
+    if len(digest) != 64 or digest.strip("0123456789abcdef"):
+        errors.append(f"difyctl_setup.HASHES[{target}]: not a SHA-256")
 for key in ("composerIcon", "logo"):
     if not (ROOT / ui.get(key, "missing")).is_file():
         errors.append(f"codex interface.{key}: file not found")
@@ -51,4 +67,4 @@ for skill in sorted((ROOT / "skills").iterdir()):
 if errors:
     print("\n".join(errors))
     sys.exit(1)
-print(f"OK: {claude['name']} {claude['version']}, Claude Code and Codex manifests agree")
+print(f"OK: {claude['name']} {claude['version']}, manifests agree, tag v{claude['version']}, difyctl {difyctl_setup.PIN}")

@@ -16,20 +16,25 @@ Talk to the user in the language of their latest request, from the first reply t
 
 ## 0. Connection
 
-Use the path the `setup` skill found in this session. If there is none yet, run the `setup` skill first, then come back; if the user has no Dify at all, it explains how to get one. Before writing the spec, check that the workspace has an active LLM as in `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/models.md`; if it has none, say so and help the user add one first. Building without a connection gives a worse app, because only a signed-in session can see the workspace's models, plugins and knowledge bases. Two paths, same phases:
+Use the connection the `setup` skill made in this session. If there is none yet, run the `setup` skill first, then come back; if the user has no Dify at all, it explains how to get one. Before writing the spec, check that the workspace has an active LLM as in `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/models.md`; if it has none, say so and help the user add one first. Building without a connection gives a worse app, because only a signed-in session can see the workspace's models, plugins and knowledge bases.
 
-- **Path A, difyctl** (server has the official `/openapi/v1`).
-- **Path B, console** (`dify_console.py`; servers without the official API).
+If there can be no connection (the server has no official API, `path` is `upgrade` in `detect`, or the user will not sign in), follow **Offline: app.yml only** below.
 
-If the user will not sign in at all, follow Path B steps 1 and 2 without the `console` lookups and hand over only the checked `app.yml`. Use the template's default model and only the node types in the reference, and tell them plainly: import it in Dify (Studio → Create app → Import DSL file), pick a model in each LLM node, then run the cases from `spec.md`. Offer to finish the job once they sign in.
+**If the sign-in stops working partway** (`auth_expired`, `not_logged_in` or HTTP 401 from any command), stop there. Do not retry with another account, token or workspace, and do not report it as a network or permission problem. Tell the user their Dify sign-in has expired, run the `setup` skill to sign in again to the same server, then continue from the step that failed: the spec, plan and files in the app folder are kept. A `403` or `access_denied` is a permission, plan or access setting, not the sign-in: report it as it is (the cases below say how).
 
 **App name:** propose a short English name (for example `feedback-sentiment`) even when the user writes in another language, and put the native-language title in the description. Dify turns the app name into the tool name when the app is later connected through MCP (`/dify:connect-app`), and non-Latin characters become underscores there.
 
-Below, `console` means `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/dify_console.py"` and `dify_api` means `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/dify_api.py"`.
+Below, `dify_api` means `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/dify_api.py"`. On Windows use the Python command the `setup` skill found (`py -3` where `python3` is missing).
 
-## Path A: difyctl
+## Build with difyctl
 
-Follow the `difyctl` skill's `references/build-workflow.md` (spec, plan, build, hand over, each with a human gate). Build the whole app the user asked for, whatever its size: do not cap the number of questions, requirements, acceptance cases, nodes or slices, and do not trim the scope or put parts off unless the user asks. The workflow's rules win over anything here.
+Follow the `difyctl` skill's `references/build-workflow.md` (spec, plan, build, hand over, each with a human gate). Build the whole app the user asked for, whatever its size: do not cap the number of questions, requirements, acceptance cases, nodes or slices, and do not trim the scope or put parts off unless the user asks. The workflow's rules win over anything here, except the small-app shortcut below.
+
+**Small app, one gate for spec and plan.** When the app is small (one start form, at most about five nodes, and no tool, knowledge base, branch or loop the user has to choose), show the spec and the plan together and ask one yes for both, then build it as one slice. Say that you are doing this. Everything after stays: the checks, the draft tests on every case, and publishing only on the user's yes. If the user changes the design, or the app turns out bigger, go back to separate gates.
+
+**YAML without PyYAML.** `validate_dsl.py` reads YAML with PyYAML or, without it, with Ruby (macOS has it). Do the same when you convert YAML yourself, for example a draft export to JSON: `ruby -ryaml -rjson -e 'puts JSON.pretty_generate(YAML.load(STDIN.read))' < app.yml`. If neither is there, ask before `python3 -m pip install --user pyyaml`.
+
+A Workflow test or run that finishes normally reports `status: ended` (not `succeeded`), and a Workflow has no `answer`: read its `outputs`.
 
 **Check for the console's "Invalid variable" errors too.** difyctl's two checks (`check console_app dsl` and `check console_app release`) and the draft tests do not look for them, so all three can pass while the Dify console lists errors and refuses to publish. Run this on `app.yml` before every import, and on a fresh export of the draft before you ask to publish; fix every error first:
 
@@ -63,61 +68,19 @@ Mention `sso_verified` or `public` only if they ask for people outside the works
 
 For a published smoke test use `difyctl run console_app <mode>` with the confirmed workspace.
 
-For an API key, look for one with `difyctl help api key`. If it finds one and it would print the key, give the user that command to run in their own terminal, piped into `dify_api key set <app-slug> --base-url <api-base> --stdin`, so the key never reaches the chat (`--stdin` makes it read the key from the pipe; without it the command asks for the key and refuses a pipe). If the catalog has none, say so plainly, then give the user the console path (app → **API Access** → **API Key** → create) and have them save it in their own terminal with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/dify_api.py" key set <app-slug> --base-url <api-base>`. Never ask for the key in the chat. `<api-base>` is `https://api.dify.ai/v1` for Dify Cloud (not the console's address) and `<server>/v1` for a self-hosted server; add `--workspace-id <id>` so the key stays tied to this workspace. Then test through the API with `dify_api app test <app-slug> <cases.json>`.
+For an API key, look for one with `difyctl help api key`. If it finds one and it would print the key, give the user that command to run in their own terminal, piped into `dify_api key set <app-slug> --base-url <api-base> --stdin`, so the key never reaches the chat (`--stdin` makes it read the key from the pipe; without it the command asks for the key and refuses a pipe). If the catalog has none, say so plainly, then give the user the page to create one: open `<server>/app/<app_id>/access-point` (Dify 1.20 and later; on older servers `<server>/app/<app_id>/overview`), where the **Service API** card has the **API Key** button. Write the link out with the real server and app id (Dify Cloud: `https://cloud.dify.ai`); do not guess other paths such as `/develop`, which return 404. Have them save it in their own terminal with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/dify_api.py" key set <app-slug> --base-url <api-base>`. Never ask for the key in the chat. `<api-base>` is `https://api.dify.ai/v1` for Dify Cloud (not the console's address) and `<server>/v1` for a self-hosted server; add `--workspace-id <id>` so the key stays tied to this workspace. Then test through the API with `dify_api app test <app-slug> <cases.json>`.
 
-## Path B: console
+## Offline: app.yml only
 
-### 1. Spec (one gate)
+Without a connection nothing can be imported or tested, so the result is a checked file for the user to import.
 
-Restate the request, ask for whatever is missing, one question at a time, pick Workflow or Chatflow with one line on why. Look up real resources first so nothing is guessed:
+1. **Spec.** Restate the request, ask for whatever is missing, one question at a time, and pick Workflow or Chatflow with one line on why. Write `dify-apps/<app-slug>/spec.md` (goal, mode, requirements R1.., acceptance cases that cover every requirement and the edge cases that matter) and `cases.json` (format in the `test-app` skill). Cover the whole request; do not trim the scope unless the user asks. Get a yes.
+2. **Build.** Copy the matching template from this skill's `templates/` (`workflow-llm.yml` or `chatflow-llm.yml`) to `dify-apps/<app-slug>/app.yml` and build on it with the node recipes in [`references/dsl-format.md`](references/dsl-format.md). Keep the template's default model and use only node types the reference covers; list anything else (tool, HTTP request, classifier, iteration) as a follow-up. Check it until it prints OK (it needs PyYAML or Ruby, which macOS has; if it reports neither, ask before `python3 -m pip install --user pyyaml`):
 
-```bash
-console models            # use a row's node_model as the LLM node's model; prefer "default"
-console datasets          # only if the app should search a knowledge base
-```
-
-If `active_count` is 0, stop and follow `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/models.md`.
-
-Write `dify-apps/<app-slug>/spec.md` (goal, mode, requirements R1.., acceptance cases that cover every requirement and the edge cases that matter) and `cases.json` (format in the `test-app` skill). Cover the whole request, whatever its size; do not trim the scope unless the user asks. Get a yes.
-
-### 2. Build
-
-Copy the matching template from this skill's `templates/` (`workflow-llm.yml` or `chatflow-llm.yml`) to `dify-apps/<app-slug>/app.yml` and build on it with the node recipes in [`references/dsl-format.md`](references/dsl-format.md), using the real `node_model` and dataset ids from step 1. Use only node types the reference covers; list anything else (tool, HTTP request, classifier, iteration) as a follow-up for the user. Check it until it prints OK (it needs PyYAML or Ruby, which macOS has; if it reports neither, ask before `python3 -m pip install --user pyyaml`):
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/validate_dsl.py" dify-apps/<app-slug>/app.yml
-```
-
-Import it as a new app and note the `app_id` in `spec.md`:
-
-```bash
-console import dify-apps/<app-slug>/app.yml
-```
-
-- `status: pending` (exit 3): the file's DSL version differs from the server's. Tell the user, and on a yes run again with `--yes`.
-- `missing_dependencies` not empty: list them; the app will fail where it uses them.
-- Later changes: edit `app.yml`, check it, and import over the same app with `--app-id <app_id>`. Never create a second copy.
-
-### 3. Test the draft
-
-```bash
-console test-draft <app_id> dify-apps/<app-slug>/cases.json
-```
-
-Grade `needs_judgement` cases yourself and show your reasoning. On a failure, read the failing node in the result, or `console run-detail <app_id> <workflow_run_id>`. Fix the smallest thing (usually a prompt), re-import with `--app-id`, and test again. Any change to the agreed spec needs the user's yes first.
-
-### 4. Release (only on the user's yes)
-
-Show the results per case and ask before going live. Then:
-
-```bash
-console publish <app_id> --name v1
-console webapp <app_id>                        # public link, if the user wants one
-console api-key <app_id> --alias <app-slug>    # saved for dify_api; the key is never printed
-dify_api app test <app-slug> dify-apps/<app-slug>/cases.json   # smoke test the published app through the API
-```
-
-Ask before turning the web app on or off (`--enable` / `--disable`).
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/validate_dsl.py" dify-apps/<app-slug>/app.yml
+   ```
+3. **Hand over.** Tell the user plainly: import it in Dify (Studio → Create app → Import DSL file), pick a model in each LLM node, then run the cases from `spec.md`. If their server lacked the official API, repeat in one line what `detect` said about upgrading. Offer to finish the job (import, test, publish) once they can sign in.
 
 ## Close
 

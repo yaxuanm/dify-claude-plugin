@@ -17,6 +17,21 @@ import subprocess
 import sys
 
 
+def active_models(difyctl, provider):
+    """How many of this provider's LLMs are active now, or why that is unknown. Never raises."""
+    try:
+        r = subprocess.run([difyctl, "get", "model", "--model-type", "llm", "--json", "--limit", "100"],
+                           capture_output=True, text=True, timeout=60)
+        data = json.loads(r.stdout)
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return "could not check; Claude will check for you"
+    rows = data.get("data") if isinstance(data, dict) else data
+    if not isinstance(rows, list):
+        return "could not check; Claude will check for you"
+    mine = [m for m in rows if isinstance(m, dict) and (str(m.get("provider")) == provider or str(m.get("provider", "")).startswith(provider.rsplit("/", 1)[0] + "/"))]
+    return f"{sum(1 for m in mine if m.get('status') == 'active')} of {len(mine)}"
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--provider", required=True, help="provider id from `difyctl describe model_provider`")
@@ -49,7 +64,9 @@ def main():
         creds.clear()
     text = (r.stdout or r.stderr or "").strip()
     if r.returncode == 0:
-        print("Saved. Go back to your chat and reply \"done\".")
+        print("Saved in Dify.", flush=True)
+        print(f"Active models from {a.provider}: {active_models(a.difyctl, a.provider)}")
+        print("Go back to your chat and reply \"done\".")
     else:
         print("Dify did not accept it; nothing was saved. Server message:")
         print(text[:2000])
