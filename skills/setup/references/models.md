@@ -1,5 +1,7 @@
 # No model in the workspace
 
+`${CLAUDE_PLUGIN_ROOT}` is not filled in inside this file. It means the plugin folder, the one that holds `skills/` and `scripts/`: use its absolute path, as in the skill that sent you here.
+
 Every Dify app needs at least one active LLM. A new self-hosted server has none, and a Cloud workspace can run out of trial credits. Check before building, and if there is none, tell the user plainly instead of continuing.
 
 ## Check
