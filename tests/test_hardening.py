@@ -136,7 +136,7 @@ class Status(unittest.TestCase):
     def test_windows_finds_the_official_installer_folder(self):
         with tempfile.TemporaryDirectory() as d, \
              patch.object(difyctl_setup, "WINDOWS", True), patch.object(difyctl_setup, "EXE", "difyctl.exe"), \
-             patch.dict(os.environ, {"LOCALAPPDATA": d, "PATH": ""}, clear=True), \
+             patch.dict(os.environ, {"LOCALAPPDATA": d, "PATH": "", "HOME": d, "USERPROFILE": d}, clear=True), \
              patch.object(difyctl_setup.shutil, "which", return_value=None):
             exe = Path(d) / "difyctl" / "bin" / "difyctl.exe"
             exe.parent.mkdir(parents=True)
