@@ -1,6 +1,6 @@
 ---
 name: setup
-description: 'Connect Claude Code or Codex to a Dify workspace (Dify Cloud or self-hosted). Detects what the server supports and picks the path itself: difyctl when the server has the official /openapi/v1 API, otherwise a console sign-in. Use when the user runs /dify:setup, asks to connect, log in to, log out of or switch Dify accounts, or when any Dify task finds no working connection.'
+description: 'Connect Claude Code or Codex to a Dify workspace (Dify Cloud or self-hosted). Detects what the server supports and picks the path itself: difyctl when the server has the official /openapi/v1 API, otherwise a console sign-in. Use when the user runs /dify:setup, asks to connect, log in to, log out of (sign out, 退出登录: read this skill before running any logout command) or switch Dify accounts, or when any Dify task finds no working connection.'
 argument-hint: '[server-url]'
 ---
 
@@ -82,7 +82,13 @@ python3 "<plugin root>/scripts/dify_console.py" login <server> --method password
 
 ## Signing out
 
-Only when the user asks. Say first what it affects, then run the one for the current path:
+Only when the user asks, and never in the same turn as the request. A request to sign out is not yet a yes: first tell the user what it affects, then stop and wait for their answer. Tell them:
+
+- which server and account will be signed out;
+- on Path A, that the difyctl in their own terminal is signed out too, and that signing back in needs them to approve a new device code;
+- that saved API keys and everything on the Dify server stay as they are.
+
+After they confirm, run the one for the current path:
 
 - Path A: `difyctl logout --json`. The plugin shares its sign-in with the difyctl in the user's terminal, so this signs out both.
 - Path B: `console logout`. It deletes this server's saved session cookies on this computer.

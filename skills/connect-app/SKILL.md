@@ -16,6 +16,8 @@ Every Dify app can be published as an MCP server (streamable HTTP). Its URL look
 
 ## 1. Get the URL
 
+The app's own MCP Server URL is the only way this skill connects an app. Neither difyctl nor the plugin's scripts can read that URL, and you cannot enable the MCP Server card for the user: the user copies it from the Dify console. If the user is not there to do it, or cannot find the card, stop here and tell them the steps below. Do not build a substitute: no script, adapter or local MCP server of your own that calls the app through difyctl, the console or an API key, and no `mcp add` of anything other than the Dify URL. A substitute runs on the user's personal sign-in, breaks when that sign-in ends, and carries a tool description you made up instead of the one the app's owner wrote.
+
 The URL never goes through the chat. If the user pastes one anyway, do not repeat it, use it once for step 2, and suggest they regenerate it on the MCP Server card afterwards, because chat history keeps it.
 
 Tell them how to get one:
@@ -57,7 +59,7 @@ In Claude Code, swap `--scope user` for `--scope local` if they chose this proje
 
 Tell the user to run `/mcp` (or restart Claude Code) so the new server loads, then check that `dify-<app-slug>` shows as connected. In Codex, they start a new session, and `codex mcp list` shows the server.
 
-Then make one real call with an input that matches the app's purpose, and show the result. If the call fails:
+Then make one real call with an input that matches the app's purpose, and show the result. The call goes through the new `dify-<app-slug>` tool. If the tool has not loaded in this session, say that the server was added and that the first call needs a new session; do not call the app another way and report that as the test. If the call fails:
 
 - `Server Not Found`: the MCP Server is off, the app is unpublished, or the URL was regenerated. Get a fresh URL from the card.
 - Input errors: the tool's input schema comes from the app's start variables (Chatflow also takes `query`). Re-read the tool description and try again.
