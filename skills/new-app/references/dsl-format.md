@@ -33,7 +33,7 @@ Every branch needs an edge.
 - In text (prompts, answers, templates): `{{#<node_id>.<var>#}}`, for example `{{#start.question#}}`, `{{#llm.text#}}`.
 - In selectors: `[<node_id>, <var>]`, for example `value_selector: [llm, text]`.
 - System values: `{{#sys.query#}}` (Chatflow user message), `{{#sys.files#}}`, `{{#sys.user_id#}}`, `{{#sys.conversation_id#}}`.
-- Outputs: llm → `text`; code → each key in its `outputs`; template-transform → `output`; knowledge-retrieval → `result`; question-classifier → `class_name`.
+- Outputs: llm → `text`, plus `structured_output` only when the node has `structured_output_enabled: true` and `structured_output: {schema: {type: object, properties: {...}, required: [...], additionalProperties: false}}` (read a field as `[llm, structured_output, <field>]`; never write `structured_output_switch_on`, which the console ignores); code → each key in its `outputs`; template-transform → `output`; knowledge-retrieval → `result`; question-classifier → `class_name`.
 
 ## Node recipes
 

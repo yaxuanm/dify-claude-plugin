@@ -29,6 +29,14 @@ Below, `console` means `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/dify_console.py"`
 
 Follow the `difyctl` skill's `references/build-workflow.md` (spec, plan, build, hand over, each with a human gate). Build the whole app the user asked for, whatever its size: do not cap the number of questions, requirements, acceptance cases, nodes or slices, and do not trim the scope or put parts off unless the user asks. The workflow's rules win over anything here.
 
+**Check for the console's "Invalid variable" errors too.** difyctl's two checks (`check console_app dsl` and `check console_app release`) and the draft tests do not look for them, so all three can pass while the Dify console lists errors and refuses to publish. Run this on `app.yml` before every import, and on a fresh export of the draft before you ask to publish; fix every error first:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/validate_dsl.py" difyctl/<app-slug>/app.yml
+```
+
+Never say the app is ready to publish on `check console_app release` alone. The common cause is structured output: in an LLM node write `structured_output_enabled: true`, not the `structured_output_switch_on` that `difyctl describe node_type` shows. The server accepts both, but the console only reads the first.
+
 If creating the app fails with `access_denied` and the message says the number of apps has reached the limit of the subscription, the workspace is full. It is not a sign-in or role problem, although the hint says permission denied. Stop, tell the user how many apps the workspace has (`total` in `difyctl get console_app --json`) and that difyctl cannot show the plan's limit: a workspace can hold more apps than its plan now allows (the free Sandbox plan allows 5), so deleting one or two may not be enough. Send them to the plan page in Dify to check the limit before they delete anything. Then let them choose: delete an app they no longer need in Dify, upgrade the plan, or use another workspace they belong to. Never delete an app or switch workspace on your own. Keep the spec and plan, and continue from creating the app once there is room.
 
 When you test one node, the key that overrides an input depends on the node type. An LLM node takes the variable reference (`"#start.feedback#"`); a Code node takes its own input variable name (`"text"`). With the wrong key the run still says `succeeded` but silently reuses the last draft run's values. So check that the result's inputs show the value you sent before you count the test; if they do not, try the other form.
@@ -56,7 +64,7 @@ Write `dify-apps/<app-slug>/spec.md` (goal, mode, requirements R1.., acceptance 
 
 ### 2. Build
 
-Copy the matching template from this skill's `templates/` (`workflow-llm.yml` or `chatflow-llm.yml`) to `dify-apps/<app-slug>/app.yml` and build on it with the node recipes in [`references/dsl-format.md`](references/dsl-format.md), using the real `node_model` and dataset ids from step 1. Use only node types the reference covers; list anything else (tool, HTTP request, classifier, iteration) as a follow-up for the user. Check it until it prints OK (it needs PyYAML; ask before `python3 -m pip install --user pyyaml`):
+Copy the matching template from this skill's `templates/` (`workflow-llm.yml` or `chatflow-llm.yml`) to `dify-apps/<app-slug>/app.yml` and build on it with the node recipes in [`references/dsl-format.md`](references/dsl-format.md), using the real `node_model` and dataset ids from step 1. Use only node types the reference covers; list anything else (tool, HTTP request, classifier, iteration) as a follow-up for the user. Check it until it prints OK (it needs PyYAML or Ruby, which macOS has; if it reports neither, ask before `python3 -m pip install --user pyyaml`):
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/validate_dsl.py" dify-apps/<app-slug>/app.yml
