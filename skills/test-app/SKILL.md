@@ -23,7 +23,7 @@ python3 "<plugin root>/scripts/dify_api.py" key set <alias>                 # Di
 python3 "<plugin root>/scripts/dify_api.py" key set <alias> --base-url https://<host>/v1   # self-hosted
 ```
 
-Print the expanded path for them (`echo "${CLAUDE_PLUGIN_ROOT}"`). In Claude Code they can also type it after `!` at the prompt. Never ask them to paste a key into the chat; if they do, do not repeat it, and suggest they rotate it.
+Print the expanded path for them (`echo "${CLAUDE_PLUGIN_ROOT}"`). It has to be a terminal window of their own: the command asks for the key with hidden input, which Claude Code's `!` prompt cannot do. Never ask them to paste a key into the chat; if they do, do not repeat it, and suggest they rotate it.
 
 ## 2. Learn the app
 
@@ -55,6 +55,7 @@ Report a table: case, verdict, and one line on why. Keep token and time figures 
 
 - Workflow: `dify_api app run-detail <alias> <workflow_run_id>` for status, outputs and error; `dify_api app logs <alias> --status failed` for recent failures from any caller.
 - Chat: look at `answer`, `error` and `retriever_resources` (which documents the knowledge base returned).
+- `access_denied` with `user_not_allowed_for_private_app` (Dify Enterprise): the app's web app access is `private` and the caller is not on its list; even the owner is refused. It is not a sign-in or role problem. The list is edited only in the Dify console. `private_all` opens the app to every member of the Dify server, not only this workspace, and difyctl cannot set it back to `private`; say both before the user picks it.
 - Find the cause: prompt, missing input, model error, empty retrieval, wrong branch. Propose the smallest fix. If the app was built from a DSL in this folder, change the file, check it with `scripts/validate_dsl.py`, and re-import (difyctl, or `dify_console.py` on servers without the official API), then run the cases again.
 
 Never change or publish the user's app without their yes.

@@ -43,9 +43,9 @@ claude plugin marketplace add .
 claude plugin install dify@dify-plugins
 ```
 
-推到 GitHub 之后，用户安装命令是 `/plugin marketplace add yaxuanm/dify-claude-plugin`，再 `/plugin install dify@dify-plugins`。
+从 GitHub 安装（真实用户的方式）：`/plugin marketplace add yaxuanm/dify-claude-plugin`，再 `/plugin install dify@dify-plugins`。Codex 里是 `codex plugin marketplace add yaxuanm/dify-claude-plugin`，再 `codex plugin add dify@dify-plugins`。
 
-也可以让 Agent 自己装：对它说「按 https://raw.githubusercontent.com/yaxuanm/dify-claude-plugin/main/docs/install-for-agents.md 安装 Dify 插件」。它会装插件和 difyctl（下载前先问你），然后让你运行 `/dify:setup`。这个链接要等仓库推到 GitHub 后才能用。
+也可以让 Agent 自己装：对它说「按 https://raw.githubusercontent.com/yaxuanm/dify-claude-plugin/main/docs/install-for-agents.md 安装 Dify 插件」。它会装插件和 difyctl（下载前先问你），然后让你运行 `/dify:setup`。
 
 ### 分版本测试
 

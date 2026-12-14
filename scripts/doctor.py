@@ -167,24 +167,28 @@ def main():
             env_token = detect.get("env_token")
             login_server = (find(resume, "server") or "").rstrip("/") if resume else ""
             ws, ws_err = None, None
-            if env_token or (email and login_server in ("", report["server"])):
+            if env_token:
+                # A token has no pinned workspace, so `describe workspace` cannot answer; listing them proves the token.
+                ws, ws_err = run([difyctl, "get", "workspace", "--json"])
+            elif email and login_server in ("", report["server"]):
                 ws, ws_err = run([difyctl, "describe", "workspace", "--json"])
             if email and not env_token and login_server not in ("", report["server"]):
                 problems.append(f"difyctl is signed in to {login_server}, not to this server: run /dify:setup with "
                                 "this server's URL to switch")
-            elif "auth_expired" in f"{ws} {ws_err}":
+            elif "auth_expired" in f"{ws} {ws_err}" or (env_token and (ws is None or ws.get("error"))):
                 # A saved login is not proof: the server may have expired or revoked it.
                 problems.append("DIFY_TOKEN is not accepted by this server: create a new one in Dify" if env_token
                                 else "the difyctl sign-in has expired: run /dify:setup to sign in again")
             elif email or env_token:
                 report["signed_in"] = True
                 report["account"] = email or "DIFY_TOKEN"
-                if ws and not ws.get("error"):
+                if ws and not ws.get("error") and not env_token:
                     report["workspace"] = {"id": find(ws, "id"), "name": find(ws, "name")}
                 models, err = py("model_status.py", "--difyctl", difyctl)
                 if models and "active_count" in models:
+                    shown = [f"{m.get('provider')}/{m.get('model')}" for m in models.get("active") or []][:20]
                     report["models"] = {"active_count": models["active_count"], "complete": models.get("complete"),
-                                        "active": [f"{m.get('provider')}/{m.get('model')}" for m in models.get("active") or []][:20]}
+                                        "active": shown, "active_not_shown": max(0, models["active_count"] - len(shown))}
                 else:
                     problems.append(f"could not list models: {err}")
             elif not status.get("error"):  # if it cannot run at all, that is the problem to fix, not the sign-in

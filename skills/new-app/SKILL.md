@@ -61,7 +61,7 @@ After hand over, on the user's yes to go live: publish and turn on the web app w
 
 Mention `sso_verified` or `public` only if they ask for people outside the workspace. Read the setting again afterwards and report it. Never change it without their pick.
 
-For an API key, look for one with `difyctl help api key`. If it finds one and it would print the key, give the user that command to run in their own terminal, piped into `dify_api key set <app-slug> --base-url <server>/v1`, so the key never reaches the chat. If the catalog has none, say so plainly, then give the user the console path (app → **API Access** → **API Key** → create) and have them save it in their own terminal with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/dify_api.py" key set <app-slug> --base-url <server>/v1`. Never ask for the key in the chat. Then smoke test with `dify_api app test <app-slug> <cases.json>`.
+For an API key, look for one with `difyctl help api key`. If it finds one and it would print the key, give the user that command to run in their own terminal, piped into `dify_api key set <app-slug> --base-url <server>/v1 --stdin`, so the key never reaches the chat (`--stdin` makes it read the key from the pipe; without it the command asks for the key and refuses a pipe). If the catalog has none, say so plainly, then give the user the console path (app → **API Access** → **API Key** → create) and have them save it in their own terminal with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/dify_api.py" key set <app-slug> --base-url <server>/v1`. Never ask for the key in the chat. Then smoke test with `dify_api app test <app-slug> <cases.json>`.
 
 ## Path B: console
 

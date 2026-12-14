@@ -26,9 +26,11 @@ MODES = {"workflow", "advanced-chat"}
 BRANCH_TYPES = {"if-else", "question-classifier"}
 SYSTEM_ROOTS = {"sys", "env", "conversation"}
 SECRET_PATTERNS = [
-    re.compile(r"sk-[A-Za-z0-9_\-]{20,}"),
+    # A key starts a word and has digits or capitals in it: "risk-assessment-and-recommendation" is a name, not a key.
+    re.compile(r"(?<![A-Za-z0-9_\-])sk-(?=[A-Za-z0-9_\-]*[0-9A-Z])[A-Za-z0-9_\-]{20,}"),
     re.compile(r"(?i)bearer\s+[A-Za-z0-9._\-]{20,}"),
-    re.compile(r"app-[A-Za-z0-9]{20,}"),
+    re.compile(r"(?<![A-Za-z0-9_\-])(?:app|dataset)-(?=[A-Za-z0-9]*[0-9])[A-Za-z0-9]{20,}"),
+    re.compile(r"(?<![A-Za-z0-9_])dpat_[A-Za-z0-9]{20,}"),
     re.compile(r"AKIA[0-9A-Z]{16}"),
 ]
 REF_TEXT = re.compile(r"\{\{#([A-Za-z0-9_\-]+)\.([A-Za-z0-9_\-.]+)#\}\}")
@@ -117,9 +119,8 @@ def main(argv):
         print(json.dumps({"valid": False, "errors": [{"loc": "", "message": str(e)}], "warnings": []}, ensure_ascii=False))
         return 2
 
-    for pat in SECRET_PATTERNS:
-        if pat.search(raw):
-            err("", "looks like a secret (API key or token) is in the file; remove it, set credentials in Dify instead")
+    if any(pat.search(raw) for pat in SECRET_PATTERNS):
+        err("", "looks like a secret (API key or token) is in the file; remove it, set credentials in Dify instead")
 
     if not isinstance(doc, dict):
         err("", "top level must be a mapping")
@@ -137,8 +138,12 @@ def main(argv):
         err("app.name", "is required")
 
     graph = ((doc.get("workflow") or {}).get("graph")) or {}
-    nodes = [n for n in graph.get("nodes") or [] if n.get("type") != "custom-note"]  # sticky notes
-    edges = graph.get("edges") or []
+    raw_nodes, raw_edges = graph.get("nodes") or [], graph.get("edges") or []
+    if not isinstance(raw_nodes, list) or not isinstance(raw_edges, list) or not all(isinstance(x, dict) for x in raw_nodes + raw_edges):
+        err("workflow.graph", "nodes and edges must be lists of mappings")
+        return report(path, errors, warnings, as_json)
+    nodes = [n for n in raw_nodes if n.get("type") != "custom-note"]  # sticky notes
+    edges = raw_edges
     if not nodes:
         err("workflow.graph.nodes", "no nodes")
         return report(path, errors, warnings, as_json)
