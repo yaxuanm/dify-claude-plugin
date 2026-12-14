@@ -12,6 +12,8 @@ Goal: the user describes what they need and ends up with a Dify app that is buil
 
 The user's request: $ARGUMENTS
 
+Talk to the user in the language of their request, from the first reply to the last, including questions, tables, spec and plan summaries and error reports. These instructions, the difyctl skill and command output are in English; that is not a reason to switch.
+
 ## 0. Connection
 
 Use the path the `setup` skill found in this session. If there is none yet, run the `setup` skill first, then come back; if the user has no Dify at all, it explains how to get one. Before writing the spec, check that the workspace has an active LLM as in `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/models.md`; if it has none, say so and help the user add one first. Building without a connection gives a worse app, because only a signed-in session can see the workspace's models, plugins and knowledge bases. Two paths, same phases:
@@ -39,7 +41,14 @@ Never say the app is ready to publish on `check console_app release` alone. The 
 
 If creating the app fails with `access_denied` and the message says the number of apps has reached the limit of the subscription, the workspace is full. It is not a sign-in or role problem, although the hint says permission denied. Stop, tell the user how many apps the workspace has (`total` in `difyctl get console_app --json`) and that difyctl cannot show the plan's limit: a workspace can hold more apps than its plan now allows (the free Sandbox plan allows 5), so deleting one or two may not be enough. Send them to the plan page in Dify to check the limit before they delete anything. Then let them choose: delete an app they no longer need in Dify, upgrade the plan, or use another workspace they belong to. Never delete an app or switch workspace on your own. Keep the spec and plan, and continue from creating the app once there is room.
 
-When you test one node, the key that overrides an input depends on the node type. An LLM node takes the variable reference (`"#start.feedback#"`); a Code node takes its own input variable name (`"text"`). With the wrong key the run still says `succeeded` but silently reuses the last draft run's values. So check that the result's inputs show the value you sent before you count the test; if they do not, try the other form.
+When you test one node, the key that overrides an input depends on the node type. An LLM node takes the variable reference (`"#start.feedback#"`); a Code node takes its own input variable name (`"text"`); Knowledge Retrieval and Parameter Extractor take `"query"`. With the wrong key the run still says `succeeded` but silently reuses the last draft run's values. So check that the result's inputs show the value you sent before you count the test; if they do not, try the other form.
+
+Two Chatflow problems that pass every check and only show up from the second turn (seen on Dify 1.20), so design around them in the plan and always test with at least two turns in one conversation:
+
+- A `number` conversation variable that a node writes an integer to can fail the whole next turn with `not supported value type integer`. Store it as a `string` and convert it in a Code node.
+- A Question Classifier can run without the conversation history even with memory on, so a bare answer to a follow-up question ("order B20001") gets the wrong class. Keep what the app is waiting for in a conversation variable and put it in the classifier's instruction.
+
+A fix for a server error is still a change to the plan. If it changes a node, a variable or its type, ask before you build it, as `build-workflow.md` says, even when the app's behavior stays the same.
 
 After hand over, on the user's yes to go live: publish and turn on the web app with the operations `difyctl help publish` and `difyctl help web app` find.
 
