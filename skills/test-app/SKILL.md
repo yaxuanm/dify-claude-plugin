@@ -1,6 +1,6 @@
 ---
 name: test-app
-description: 'Test a published Dify app through the public Service API: run acceptance cases, read failed runs and workflow logs, and suggest fixes. Works on Dify Cloud and self-hosted, with an app API key. Use when the user runs /dify:test-app, or asks to test, evaluate, debug or regression-check a published Dify app.'
+description: 'Test a published Dify app through the public Service API: run acceptance cases, read failed runs and workflow logs, and suggest fixes. Works on Dify Cloud and self-hosted, with an app API key. Use when the user runs /dify:test-app, or asks to test, evaluate, debug or regression-check a published Dify app, or says a published app refuses a run or a visitor (access_denied, 403, "not allowed", a private web app on Dify Enterprise): read this skill before answering or changing the app''s access.'
 argument-hint: '[key alias] [cases file]'
 ---
 
@@ -13,6 +13,16 @@ Talk to the user in the language of their latest request, from the first reply t
 The helper is `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/dify_api.py"` (standard library only). Every command prints JSON. Below it is written as `dify_api`.
 
 If difyctl is signed in to the user's server (see the `setup` skill), prefer its own run and test commands instead: they also reach drafts. This skill is for published apps reachable by API key, for example someone else's app or a server you are not signed in to.
+
+## 0. The app refuses with `access_denied` (Dify Enterprise)
+
+When a published app answers `access_denied` with `user_not_allowed_for_private_app`, to `difyctl run`, the API or the web app, no key and no test cases are needed: it is the app's web app access setting, not a sign-in or role problem. Read it with `difyctl describe webapp_access --app-id <app_id> --json` and explain:
+
+- `private`: only the people and groups on the app's list may open it. A new app can start with an empty list, so even the owner is refused. The list is edited only in the Dify console, not with difyctl.
+- `private_all`: every member of the **Dify server**, not only this workspace. Say so in those words. Warn before the user picks it that difyctl cannot set an app back to `private` (`webapp_access_mode_console_only`); only the console can.
+- `sso_verified` and `public` open the app wider still; mention them only if the user asks for people outside the server's members.
+
+Never change the setting without the user's pick.
 
 ## 1. Key
 
@@ -59,7 +69,6 @@ Report a table: case, verdict, and one line on why. Keep token and time figures 
 
 - Workflow: `dify_api app run-detail <alias> <workflow_run_id>` for status, outputs and error; `dify_api app logs <alias> --status failed` for recent failures from any caller.
 - Chat: look at `answer`, `error` and `retriever_resources` (which documents the knowledge base returned).
-- `access_denied` with `user_not_allowed_for_private_app` (Dify Enterprise): the app's web app access is `private` and the caller is not on its list; even the owner is refused. It is not a sign-in or role problem. The list is edited only in the Dify console. `private_all` opens the app to every member of the Dify server, not only this workspace, and difyctl cannot set it back to `private`; say both before the user picks it.
 - Find the cause: prompt, missing input, model error, empty retrieval, wrong branch. Propose the smallest fix. If the app was built from a DSL in this folder, change the file, check it with `scripts/validate_dsl.py`, and re-import (difyctl, or `dify_console.py` on servers without the official API), then run the cases again.
 
 Never change or publish the user's app without their yes.
