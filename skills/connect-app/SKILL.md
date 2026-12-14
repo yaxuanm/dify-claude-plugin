@@ -17,7 +17,7 @@ The URL never goes through the chat. If the user pastes one anyway, do not repea
 Tell them how to get one:
 
 1. Open the app in Dify. It must be **published**.
-2. On the app's **Overview** page (Monitoring), find the **MCP Server** card (中文界面：「MCP 服务」).
+2. Open **Access Point** in the app's left menu (Dify 1.20; on servers without that page, look on the app's **Overview** page) and find the **MCP Server** card (中文界面：「MCP 服务」).
 3. Click to enable it. Dify asks for a description of the tool and of each input; write one that says when to use the app. Claude reads it to decide when to call the tool.
 4. Copy the **Server URL**. Do not paste it here; step 2 reads it in their terminal.
 
