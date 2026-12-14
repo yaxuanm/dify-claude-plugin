@@ -268,6 +268,14 @@ def cmd_detect(a):
                           "and start a new session.")
         out(result)
         return
+    if oa_status is None and fs_status is None and os.environ.get("CODEX_SANDBOX_NETWORK_DISABLED") == "1":
+        result["path"] = None
+        result["network_blocked"] = True
+        result["next"] = ("the Codex sandbox blocks network access for this command, so " + host + " was not checked. "
+                          "This says nothing about the server or the sign-in. Run the same command again and ask the "
+                          "user to approve running it outside the sandbox.")
+        out(result)
+        return
     if env["remote"] and is_private_host(host) and not result["openapi"] and not result["console_reachable"]:
         result["path"] = None
         result["next"] = ("this session runs in a cloud sandbox, and " + host + " is a local or private address on the "
