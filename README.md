@@ -4,7 +4,7 @@ Build, test and publish [Dify](https://dify.ai) apps without leaving Claude Code
 
 Connect your Dify workspace (Dify Cloud or self-hosted), describe the app you need in plain words, and Claude builds a working Workflow or Chatflow app in your workspace, runs test cases against it, and publishes it when you say yes.
 
-> Status: prototype (v0.5.7). Not yet listed in any official plugin directory.
+> Status: beta (v0.6.0).
 
 ## What you get
 
@@ -70,6 +70,10 @@ Either way:
 - Working files for each app (`spec.md`, `cases.json`, `app.yml`) are kept in `dify-apps/<app-slug>/` (or `difyctl/<app-slug>/`) in your current folder.
 - App and Knowledge API keys are created for you and stored in `~/.config/dify-claude-plugin/keys.json` (mode `0600`); they are never printed.
 - Nothing is published, deleted or opened to the public without your explicit yes.
+
+## Sign out
+
+Ask Claude to "sign out of Dify". With the official API it runs `difyctl logout`, which also signs out the difyctl in your terminal, because they share one sign-in. With browser sign-in it deletes the saved session cookies. API keys you saved stay in `~/.config/dify-claude-plugin/keys.json` until you delete them.
 
 ## Privacy
 

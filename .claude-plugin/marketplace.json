@@ -6,14 +6,14 @@
     "url": "https://dify.ai"
   },
   "metadata": {
-    "description": "Official Dify plugins for Claude Code."
+    "description": "Dify plugins for Claude Code."
   },
   "plugins": [
     {
       "name": "dify",
       "source": "./",
       "description": "Build, test and publish Dify apps from Claude Code with the official difyctl CLI.",
-      "version": "0.5.7",
+      "version": "0.6.0",
       "category": "development",
       "tags": ["dify", "workflow", "chatflow", "llm-apps", "agents"]
     }

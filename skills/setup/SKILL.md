@@ -1,6 +1,6 @@
 ---
 name: setup
-description: 'Connect Claude Code to a Dify workspace (Dify Cloud or self-hosted). Detects what the server supports and picks the path itself: difyctl when the server has the official /openapi/v1 API, otherwise a console sign-in. Use when the user runs /dify:setup, asks to connect or log in to Dify, or when any Dify task finds no working connection.'
+description: 'Connect Claude Code to a Dify workspace (Dify Cloud or self-hosted). Detects what the server supports and picks the path itself: difyctl when the server has the official /openapi/v1 API, otherwise a console sign-in. Use when the user runs /dify:setup, asks to connect, log in to, log out of or switch Dify accounts, or when any Dify task finds no working connection.'
 argument-hint: '[server-url]'
 ---
 
@@ -75,6 +75,15 @@ Fallbacks, only if the browser path cannot work (no desktop, remote machine): `p
 ```bash
 python3 "<plugin root>/scripts/dify_console.py" login <server> --method password
 ```
+
+## Signing out
+
+Only when the user asks. Say first what it affects, then run the one for the current path:
+
+- Path A: `difyctl logout --json`. The plugin shares its sign-in with the difyctl in the user's terminal, so this signs out both.
+- Path B: `console logout`. It deletes this server's saved session cookies on this computer.
+
+To switch server or account, sign out and run this skill again. Saved API keys are separate and stay where they are; say so.
 
 ## 3. Check for a model (both paths)
 
