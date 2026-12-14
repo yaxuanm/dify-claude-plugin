@@ -8,9 +8,11 @@ A user can tell their coding agent: "Install the Dify plugin by following <URL o
 - Never ask for a password, API key or token in the chat. Sign-in happens in the user's browser; keys are typed in the user's own terminal.
 - Do not publish, delete or change anything in the user's Dify workspace during installation.
 
-## 1. Check Claude Code
+## 1. Check Claude Code or Codex
 
-Run `claude --version`. If it is missing, stop and point the user to <https://docs.claude.com/en/docs/claude-code/setup>. This plugin is for Claude Code.
+The plugin works in Claude Code and in Codex. If you are Codex, use the Codex commands in step 2 and skip the Claude Code ones.
+
+In Claude Code, run `claude --version`. If it is missing, stop and point the user to <https://docs.claude.com/en/docs/claude-code/setup>.
 
 If `CLAUDE_CODE_REMOTE` is `true`, you are in a cloud session, not on the user's computer. Stop and tell the user the plugin does not work in a cloud session: they should switch to Local in the Claude app, or install it in Claude Code on their own computer.
 
@@ -20,6 +22,15 @@ If `CLAUDE_CODE_REMOTE` is `true`, you are in a cloud session, not on the user's
 claude plugin marketplace add yaxuanm/dify-claude-plugin
 claude plugin install dify@dify-plugins
 ```
+
+In Codex:
+
+```bash
+codex plugin marketplace add yaxuanm/dify-claude-plugin
+codex plugin add dify@dify-plugins
+```
+
+Confirm with `codex plugin list`. The plugin loads in the next Codex session; there the user asks "Connect Codex to my Dify workspace".
 
 If the user has a local copy instead, use its folder path in place of `yaxuanm/dify-claude-plugin`. Confirm with `claude plugin list` that `dify` is listed and enabled.
 

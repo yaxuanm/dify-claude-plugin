@@ -99,11 +99,16 @@ def check_workspace(report, difyctl, resume, resume_error):
                             "/dify:setup with this server's URL to switch")
             return
 
-    ws, error = query([difyctl, "describe", "workspace", "--json"])
-    if error or not find(ws, "id"):
+    # A token has no selected workspace unless DIFY_WORKSPACE_ID names one, so `describe workspace`
+    # cannot answer then; listing the workspaces proves the token instead.
+    unselected = bool(env_token) and not os.environ.get("DIFY_WORKSPACE_ID")
+    ws, error = query([difyctl, "get" if unselected else "describe", "workspace", "--json"])
+    if unselected and not error:
+        ws = rows(ws)[0] if len(rows(ws)) == 1 else {}
+    if error or not (unselected or find(ws, "id")):
         detail = error or "missing workspace id"
-        if "auth_expired" in detail or "HTTP 401" in detail:
-            hint = "Check the environment credential." if env_token else "Sign in again with /dify:setup."
+        if "auth_expired" in detail or "HTTP 401" in detail or (env_token and detail.startswith("input_invalid")):
+            hint = "DIFY_TOKEN is not accepted by this server: create a new one in Dify." if env_token else "Sign in again with /dify:setup."
         elif detail in ("config_permission_denied", "EPERM", "EACCES"):
             hint = "Check config folder permissions and sandbox access."
         else:
@@ -116,15 +121,16 @@ def check_workspace(report, difyctl, resume, resume_error):
         return
     report["signed_in"] = True
     report["account"] = "DIFY_TOKEN" if env_token else find(resume, "email")
-    report["workspace"] = {"id": workspace_id, "name": find(ws, "name")}
+    report["workspace"] = {"id": workspace_id, "name": find(ws, "name")} if workspace_id else None
     models, _ = py("model_status.py", "--difyctl", difyctl)
     if not models or models.get("active_count") is None or not models.get("complete"):
         detail = (models or {}).get("error") or "incomplete response"
         problems.append(f"could not list all models ({detail})")
         report["models"]["complete"] = False
         return
-    report["models"] = {"active_count": models["active_count"], "complete": True,
-                        "active": [f"{m.get('provider')}/{m.get('model')}" for m in models.get("active") or []][:20]}
+    shown = [f"{m.get('provider')}/{m.get('model')}" for m in models.get("active") or []][:20]
+    report["models"] = {"active_count": models["active_count"], "complete": True, "active": shown,
+                        "active_not_shown": max(0, models["active_count"] - len(shown))}
 
 
 def main():

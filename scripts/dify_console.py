@@ -56,6 +56,7 @@ import dify_api  # noqa: E402  (key store and case checks are shared)
 CONF = dify_api.CONF_DIR
 STATE = CONF / "console.json"
 CLOUD_HOSTS = {"cloud.dify.ai"}
+LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "0.0.0.0", "::1"}
 TIMEOUT = 600
 
 
@@ -85,13 +86,24 @@ def save_state(state):
 
 
 def norm_server(url):
-    url = url.strip().rstrip("/")
-    if not url.startswith(("http://", "https://")):
-        url = "https://" + url
-    for suffix in ("/console/api", "/apps", "/signin"):
-        if url.endswith(suffix):
-            url = url[: -len(suffix)]
-    return url
+    """The server's origin, from whatever the user pasted: a bare host, or any page of the console."""
+    url = url.strip()
+    if not url:
+        return ""
+    if "://" not in url:
+        host = url.split("/", 1)[0].split(":", 1)[0].strip("[]").lower()
+        # A Dify on this computer or the local network is almost always plain http.
+        url = ("http://" if host in LOOPBACK_HOSTS or host.endswith(".local") else "https://") + url
+    try:
+        parts = urllib.parse.urlsplit(url)
+        host, port = parts.hostname, parts.port
+    except ValueError:
+        return ""
+    if parts.scheme.lower() not in ("http", "https") or not host or " " in parts.netloc:
+        return ""
+    if ":" in host:
+        host = f"[{host}]"
+    return f"{parts.scheme.lower()}://{host}" + (f":{port}" if port else "")
 
 
 def cookie_path(server):
@@ -237,9 +249,13 @@ def cmd_where(a):
 
 def cmd_detect(a):
     server = norm_server(a.server)
+    if not server:
+        fail(f"{a.server!r} is not a server address", hint="pass the address the user opens Dify at, for example https://cloud.dify.ai or http://localhost")
     env_server = os.environ.get("DIFY_SERVER")
     has_credentials = bool(env_server and os.environ.get("DIFY_TOKEN"))
     oa_status, oa = probe(server + "/openapi/v1/_version")
+    if oa_status == 200 and not (isinstance(oa, dict) and oa.get("version")):
+        oa_status, oa = None, None  # some other website that answers 200 to every path
     fs_status, fs = probe(server + "/console/api/system-features")
     fs = fs or {}
     host = urllib.parse.urlsplit(server).hostname or ""
@@ -303,9 +319,6 @@ def cmd_detect(a):
     out(result)
 
 
-LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "0.0.0.0", "::1"}
-
-
 def cmd_device_url(a):
     """Fix a difyctl device link that points at an address the user cannot open.
 
@@ -314,7 +327,7 @@ def cmd_device_url(a):
     http://127.0.0.1:3000. When the link is a loopback address with a different
     origin from the server the user entered, rebuild it on that server.
     """
-    server = norm_server(a.server)
+    server = norm_server(a.server) or a.server
     v = urllib.parse.urlsplit(a.verification_uri)
     srv = urllib.parse.urlsplit(server)
     same_origin = (v.scheme, v.netloc) == (srv.scheme, srv.netloc)
@@ -329,7 +342,7 @@ def cmd_device_url(a):
 def cmd_login(a):
     state = load_state()
     server = norm_server(a.server or state.get("current") or "")
-    if not server or server == "https://":
+    if not server:
         fail("pass the server URL, for example https://cloud.dify.ai")
     method = a.method
     c = Console(server, need_login=False)
@@ -373,7 +386,7 @@ def finish_login(c, server, state):
 def current(a):
     state = load_state()
     server = norm_server(getattr(a, "server", None) or state.get("current") or "")
-    if server == "https://":
+    if not server:
         fail("not logged in to any server", hint="run the login command in your own terminal")
     return Console(server)
 
@@ -448,7 +461,10 @@ def cmd_apps(a):
 def cmd_import(a):
     c = current(a)
     path = pathlib.Path(a.file)
-    body = {"mode": "yaml-content", "yaml_content": path.read_text(encoding="utf-8")}
+    try:
+        body = {"mode": "yaml-content", "yaml_content": path.read_text(encoding="utf-8")}
+    except (OSError, UnicodeDecodeError) as e:
+        fail(f"cannot read {a.file}: {e}")
     if a.app_id:
         body["app_id"] = a.app_id
     r = c.call("POST", "/apps/imports", body)
@@ -519,13 +535,17 @@ def cmd_run_draft(a):
 def cmd_test_draft(a):
     c = current(a)
     mode = app_detail(c, a.app_id).get("mode")
-    cases = dify_api.parse_json_arg("@" + a.cases)
-    cases = cases.get("cases", cases) if isinstance(cases, dict) else cases
+    cases = dify_api.load_cases(a.cases)
     results = []
     for case in cases:
-        r = draft_run(c, a.app_id, mode, case.get("inputs") or {}, case.get("query"))
+        try:
+            r = draft_run(c, a.app_id, mode, case.get("inputs") or {}, case.get("query"))
+        except dify_api.Failure as e:  # one refused case must not lose the others
+            server = e.detail.get("server")
+            message = server.get("message") if isinstance(server, dict) else None
+            r = {"mode": mode, "status": "error", "error": message or e.detail["message"], "detail": e.detail, "nodes": []}
         if r.get("answer") is None:
-            r.pop("answer")
+            r.pop("answer", None)
         verdict, note = dify_api.check_case(case, r)
         r["nodes"] = [n for n in r["nodes"] if n["status"] != "succeeded"] or len(r["nodes"])
         results.append({"id": case.get("id"), "verdict": verdict, "note": note, "result": r})

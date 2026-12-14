@@ -4,7 +4,7 @@ Build, test and publish [Dify](https://dify.ai) apps without leaving Claude Code
 
 Connect your Dify workspace (Dify Cloud or self-hosted), describe the app you need in plain words, and the agent builds a working Workflow or Chatflow app in your workspace, runs test cases against it, and publishes it when you say yes.
 
-> Status: beta (v0.6.7).
+> Status: beta (v0.6.8).
 
 ## What you get
 
@@ -25,7 +25,7 @@ Claude also uses these skills on its own when you mention Dify or ask to build a
 - Claude Code or Codex running **on your own computer** (CLI, desktop or IDE extension). In a cloud session (Claude Code on the web, or a cloud session started from the desktop or phone app) the plugin runs in a remote sandbox: it cannot see the difyctl, sign-in or Dify on your computer, so the plugin does not work there. `/dify:setup` and `/dify:doctor` detect it and tell you to switch the session to Local.
 - A Dify account: [Dify Cloud](https://cloud.dify.ai) (free sign-up) or a self-hosted / Enterprise server ([Docker install](https://docs.dify.ai/getting-started/install-self-hosted)). No Dify yet? `/dify:setup` walks you through getting one.
 - Only on self-hosted servers without the official API: Chrome, Edge, Brave or Chromium on the same machine, for the one-time sign-in window.
-- Python 3 for the offline DSL check and the API helper (the DSL check in the fallback path needs PyYAML).
+- Python 3 for the offline DSL check and the API helper. The DSL check reads YAML with PyYAML, or with Ruby when PyYAML is missing (macOS has Ruby); on Windows and Linux without either, install PyYAML (`python3 -m pip install --user pyyaml`).
 - macOS, Linux or Windows. `difyctl` is installed for you on first use (one binary in `~/.local/bin`).
 
 ## Install

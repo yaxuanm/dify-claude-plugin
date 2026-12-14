@@ -61,7 +61,9 @@ After hand over, on the user's yes to go live: publish and turn on the web app w
 
 Mention `sso_verified` or `public` only if they ask for people outside the workspace. Read the setting again afterwards and report it. Never change it without their pick.
 
-For a published smoke test use `difyctl run console_app <mode>` with the confirmed workspace. When the user needs a Service API key, follow the test-app skill. The key setter requires an interactive terminal. Never pipe a credential into it. Dify Cloud uses https://api.dify.ai/v1 even when the console is https://cloud.dify.ai.
+For a published smoke test use `difyctl run console_app <mode>` with the confirmed workspace.
+
+For an API key, look for one with `difyctl help api key`. If it finds one and it would print the key, give the user that command to run in their own terminal, piped into `dify_api key set <app-slug> --base-url <api-base> --stdin`, so the key never reaches the chat (`--stdin` makes it read the key from the pipe; without it the command asks for the key and refuses a pipe). If the catalog has none, say so plainly, then give the user the console path (app → **API Access** → **API Key** → create) and have them save it in their own terminal with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/dify_api.py" key set <app-slug> --base-url <api-base>`. Never ask for the key in the chat. `<api-base>` is `https://api.dify.ai/v1` for Dify Cloud (not the console's address) and `<server>/v1` for a self-hosted server; add `--workspace-id <id>` so the key stays tied to this workspace. Then test through the API with `dify_api app test <app-slug> <cases.json>`.
 
 ## Path B: console
 

@@ -10,7 +10,9 @@ Keys
   alias in ~/.config/dify-claude-plugin/keys.json (mode 0600), or passed in the
   DIFY_API_KEY environment variable with --alias env.
 
-  key set <alias> [--base-url URL] [--workspace-id ID]   save a key for one target
+  key set <alias> [--base-url URL] [--workspace-id ID] [--replace] [--stdin]
+                                     prompt for the key without echo and save it for one target
+                                     (--stdin: read it from a pipe)
   key list                           aliases, base URLs and key prefixes
   key remove <alias>
 
@@ -101,9 +103,17 @@ def resolve(alias):
     return keys[alias]
 
 
+def norm_base(url):
+    """The Service API always lives under /v1; add it when the user gave only the host."""
+    url = (url or CLOUD_BASE).strip().rstrip("/")
+    if not url.startswith(("http://", "https://")):
+        url = "https://" + url
+    return url if urllib.parse.urlsplit(url).path else url + "/v1"
+
+
 def checked_key(a):
     cfg = resolve(a.alias)
-    if a.expect_base_url and cfg["base_url"].rstrip("/") != a.expect_base_url.rstrip("/"):
+    if a.expect_base_url and norm_base(cfg["base_url"]) != norm_base(a.expect_base_url):
         fail("API base URL mismatch. Select a different alias for this server.")
     bound = cfg.get("workspace_id")
     expected = a.expect_workspace_id or os.environ.get("DIFY_WORKSPACE_ID")
@@ -141,13 +151,23 @@ def request(cfg, method, path, body=None, query=None, stream=False, multipart=No
             detail = json.loads(raw)
         except ValueError:
             detail = raw[:2000]
+        if isinstance(detail, str) and detail.lstrip().lower().startswith(("<!doctype", "<html")):
+            fail(f"HTTP {e.code} from {method} {path}: {cfg['base_url']} answered with a web page, not the Dify API",
+                 http_status=e.code, hint="check the key's base URL: it is the server address followed by /v1 "
+                 "(Dify Cloud: https://api.dify.ai/v1). Save the key again with the right --base-url")
         fail(f"HTTP {e.code} from {method} {path}", http_status=e.code, server=detail)
     except urllib.error.URLError as e:
         fail(f"cannot reach {cfg['base_url']}: {e.reason}")
+    except (ValueError, OSError) as e:  # a malformed base URL, or the connection dropped
+        fail(f"cannot call {cfg['base_url']}: {e}")
     if stream:
         return resp
     raw = resp.read().decode("utf-8", "replace")
-    return json.loads(raw) if raw else {}
+    try:
+        return json.loads(raw) if raw else {}
+    except ValueError:
+        fail(f"{method} {path}: {cfg['base_url']} did not answer with JSON",
+             hint="check the key's base URL: it is the server address followed by /v1")
 
 
 def encode_multipart(parts, boundary):
@@ -183,11 +203,26 @@ def parse_json_arg(value):
     if value is None:
         return {}
     if value.startswith("@"):
-        value = pathlib.Path(value[1:]).read_text()
+        try:
+            value = pathlib.Path(value[1:]).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as e:
+            fail(f"cannot read {value[1:]}: {e}")
     try:
         return json.loads(value)
     except ValueError as e:
         fail(f"not valid JSON: {e}")
+
+
+def load_cases(path):
+    """Read a cases file: a list of case objects, or {"cases": [...]}."""
+    cases = parse_json_arg("@" + path)
+    if isinstance(cases, dict):
+        cases = cases.get("cases")
+    if not isinstance(cases, list) or not all(isinstance(c, dict) for c in cases):
+        fail(f"{path} is not a list of cases", hint='expected [{"id": "A1", "inputs": {...}, "expect": {...}}, ...]')
+    if not cases:
+        fail(f"{path} has no cases")
+    return cases
 
 
 def app_mode(cfg):
@@ -247,11 +282,15 @@ def check_case(case, result):
     if text is None:
         outputs = result.get("outputs") or {}
         field = expect.get("output")
+        if field and result.get("status") in ("succeeded", None) and field not in outputs:
+            return "fail", f"the app has no output named {field!r}; it returned: {', '.join(sorted(outputs)) or 'nothing'}"
         text = outputs.get(field) if field else json.dumps(outputs, ensure_ascii=False)
     text = "" if text is None else str(text)
     if result.get("status") not in ("succeeded", None):
         return "fail", f"run status {result.get('status')}: {result.get('error')}"
     kind = expect.get("check", "judged")
+    if kind not in ("exact", "contains", "judged"):
+        return "fail", f"unknown check {kind!r}: use exact, contains or judged"
     if kind == "exact":
         ok = text.strip() == str(expect.get("value", "")).strip()
         return ("pass" if ok else "fail"), None if ok else f"expected exactly {expect.get('value')!r}"
@@ -279,8 +318,7 @@ def cmd_app(a):
         mode = app_mode(cfg)
         out(run_app(cfg, mode, parse_json_arg(a.inputs), a.query, a.conversation_id))
     if a.action == "test":
-        cases = parse_json_arg("@" + a.cases)
-        cases = cases.get("cases", cases) if isinstance(cases, dict) else cases
+        cases = load_cases(a.cases)
         mode = app_mode(cfg)
         results = []
         for c in cases:
@@ -309,6 +347,18 @@ def cmd_app(a):
 
 # ---------- knowledge ----------
 
+def read_text_file(path):
+    """Text and the encoding it was read in. Chinese Windows files are often GBK, not UTF-8."""
+    raw = path.read_bytes()
+    for encoding in ("utf-8-sig", "utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else None, "gb18030"):
+        if encoding:
+            try:
+                return raw.decode(encoding), "utf-8" if encoding == "utf-8-sig" else encoding
+            except UnicodeDecodeError:
+                continue
+    fail("cannot tell the text encoding; save the file as UTF-8 and try again")
+
+
 def cmd_kb(a):
     cfg = checked_key(a)
     if a.action == "list":
@@ -325,22 +375,36 @@ def cmd_kb(a):
         r = request(cfg, "POST", "/datasets", body)
         out({"id": r.get("id"), "name": r.get("name"), "indexing_technique": r.get("indexing_technique")})
     if a.action == "add":
-        added = []
-        for p in a.paths:
+        added, failed = [], []
+        for p in a.paths:  # one bad file must not lose the batch ids of the files already uploaded
             path = pathlib.Path(p)
-            if not path.is_file():
-                fail(f"not a file: {p}")
             settings = {"indexing_technique": "high_quality", "process_rule": {"mode": "automatic"}}
-            if path.suffix.lower() in TEXT_EXT:
-                r = request(cfg, "POST", f"/datasets/{a.dataset_id}/document/create-by-text",
-                            {"name": path.name, "text": path.read_text(encoding="utf-8"), **settings})
-            else:
-                r = request(cfg, "POST", f"/datasets/{a.dataset_id}/document/create-by-file",
-                            multipart=[("data", json.dumps(settings)), ("file", path)])
+            try:
+                if not path.is_file():
+                    fail("not a file")
+                if path.suffix.lower() in TEXT_EXT:
+                    text, encoding = read_text_file(path)
+                    if not text.strip():
+                        fail("the file is empty")
+                    r = request(cfg, "POST", f"/datasets/{a.dataset_id}/document/create-by-text",
+                                {"name": path.name, "text": text, **settings})
+                else:
+                    encoding = None
+                    r = request(cfg, "POST", f"/datasets/{a.dataset_id}/document/create-by-file",
+                                multipart=[("data", json.dumps(settings)), ("file", path)])
+            except Failure as e:
+                failed.append({"file": p, **e.detail})
+                continue
+            except OSError as e:
+                failed.append({"file": p, "message": str(e)})
+                continue
             doc = r.get("document") or {}
-            added.append({"file": p, "document_id": doc.get("id"), "batch": r.get("batch"),
-                          "indexing_status": doc.get("indexing_status")})
-        out({"added": added})
+            row = {"file": p, "document_id": doc.get("id"), "batch": r.get("batch"),
+                   "indexing_status": doc.get("indexing_status")}
+            if encoding and encoding != "utf-8":
+                row["read_as"] = encoding
+            added.append(row)
+        out({"added": added, "failed": failed}, 1 if failed else 0)
     if a.action == "status":
         r = request(cfg, "GET", f"/datasets/{a.dataset_id}/documents/{a.batch}/indexing-status")
         out({"documents": [{k: d.get(k) for k in ("id", "indexing_status", "completed_segments", "total_segments", "error")}
@@ -364,14 +428,18 @@ def cmd_key(a):
     if a.action == "set":
         if a.alias == "env":
             fail("env is reserved for DIFY_API_KEY")
-        base = (a.base_url or CLOUD_BASE).rstrip("/")
+        base = norm_base(a.base_url)
         prev = keys.get(a.alias)
         if prev and (prev.get("base_url") != base or prev.get("workspace_id") != a.workspace_id
                      or not a.replace):
             fail("Alias already in use. Pick a new alias or use --replace for the same target.")
-        if not sys.stdin.isatty():
-            fail("run this in your own terminal so the key is typed, not pasted into the chat")
-        key = getpass.getpass(f"Dify API key for {a.alias} (input hidden): ").strip()
+        if a.stdin and not sys.stdin.isatty():
+            key = sys.stdin.readline().strip()  # `<command that prints the key> | ... key set <alias> --stdin`
+        elif not sys.stdin.isatty():
+            fail("run this in your own terminal so the key is typed, not pasted into the chat",
+                 hint="a terminal window of the user's own; Claude Code's `!` prompt does not work for this")
+        else:
+            key = getpass.getpass(f"Dify API key for {a.alias} (input hidden): ").strip()
         if not key:
             fail("no key entered")
         keys[a.alias] = {"key": key, "base_url": base}
@@ -380,8 +448,8 @@ def cmd_key(a):
         save_keys(keys)
         out({"saved": a.alias, "base_url": keys[a.alias]["base_url"], "key": mask(key), "file": str(KEYS_FILE)})
     if a.action == "list":
-        out({"keys": [{"alias": k, "base_url": v["base_url"], "workspace_id": v.get("workspace_id"),
-                       "key": mask(v["key"])} for k, v in sorted(keys.items())]})
+        out({"keys": [{"alias": k, "base_url": v.get("base_url"), "workspace_id": v.get("workspace_id"),
+                       "key": mask(v.get("key") or "")} for k, v in sorted(keys.items()) if isinstance(v, dict)]})
     if a.action == "remove":
         existed = keys.pop(a.alias, None) is not None
         save_keys(keys)
@@ -396,6 +464,7 @@ def main():
     s = k.add_parser("set"); s.add_argument("alias"); s.add_argument("--base-url")
     s.add_argument("--workspace-id", help="workspace this credential belongs to (user supplied)")
     s.add_argument("--replace", action="store_true", help="rotate an alias for the same target")
+    s.add_argument("--stdin", action="store_true", help="read the key from a pipe instead of asking (your own terminal only)")
     k.add_parser("list")
     r = k.add_parser("remove"); r.add_argument("alias")
 
