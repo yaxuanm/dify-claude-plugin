@@ -11,6 +11,7 @@ usage: doctor.py [server-url]
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -69,7 +70,6 @@ def rows(obj):
 
 def version_tuple(v):
     """'v1.20.0' or '1.20.0-rc1' -> (1, 20, 0); unknown -> ()."""
-    import re
     m = re.match(r"v?(\d+)\.(\d+)(?:\.(\d+))?", str(v).strip())
     return tuple(int(x or 0) for x in m.groups()) if m else ()
 
@@ -104,6 +104,13 @@ def main():
                 if "EPERM" in status["error"] or os.environ.get("CODEX_SANDBOX") else "")
         problems.append(f"difyctl is installed but could not run{hint}. Its error: {status['error']}")
     difyctl = (status or {}).get("path") if (status or {}).get("installed") else None
+    # An old difyctl (0.x) has no `install skills` and signs in with `auth login`, so every sign-in
+    # check below would fail and point at the wrong cause. Ask for the upgrade first, as setup does.
+    outdated = bool(difyctl) and not status.get("error") and not status.get("skill_install_supported")
+    number = re.search(r"\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.]+)?", str((status or {}).get("version") or ""))
+    upgrade_first = (f"difyctl {number.group(0) + ' ' if number else ''}is too old for this plugin: upgrade it first "
+                     "(run /dify:setup, which upgrades it and then signs you in; or run scripts/install-difyctl.sh). "
+                     "Sign-in was not checked, because this version signs in differently")
 
     # Which server: argument, else the console session, else ask.
     state_file = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", pathlib.Path.home() / ".config")) / "dify-claude-plugin" / "console.json"
@@ -114,12 +121,14 @@ def main():
     server = server_arg or os.environ.get("DIFY_SERVER") or console_server
 
     resume = None
-    if difyctl:
+    if difyctl and not outdated:
         resume, _ = run([difyctl, "login", "--resume", "--json"])
         if not server and resume:
             server = find(resume, "server") or find(resume, "host")
 
     if not server:
+        if outdated:
+            problems.append(upgrade_first)
         if remote:
             problems.append("no Dify is set up in this cloud session. That is expected: the user's own setup "
                             "lives on their computer. Only connect here if they want to use Dify Cloud or a Dify "
@@ -151,6 +160,8 @@ def main():
             problems.append("difyctl is not installed in this cloud sandbox (the one on the user's computer is not "
                             "visible here): /dify:setup can install a separate copy here if they want to use this server "
                             "from this session" if remote else "difyctl is not installed: run /dify:setup to install it")
+        elif outdated:
+            problems.append(upgrade_first)
         else:
             email = find(resume, "email") if resume else None
             env_token = detect.get("env_token")
@@ -176,7 +187,7 @@ def main():
                                         "active": [f"{m.get('provider')}/{m.get('model')}" for m in models.get("active") or []][:20]}
                 else:
                     problems.append(f"could not list models: {err}")
-            else:
+            elif not status.get("error"):  # if it cannot run at all, that is the problem to fix, not the sign-in
                 problems.append("difyctl is not signed in to this server: run /dify:setup")
     else:  # console path
         who, err = py("dify_console.py", "whoami")
@@ -197,7 +208,7 @@ def main():
     cver, sver = (report["difyctl"] or {}).get("version"), (report.get("detect") or {}).get("openapi_version")
     if isinstance(sver, dict):  # detect returns the whole /_version body: {"version": "1.20.0", ...}
         sver = sver.get("version")
-    if difyctl and version_tuple(cver or "") and version_tuple(sver or "") and version_tuple(cver) < version_tuple(sver):
+    if difyctl and not outdated and version_tuple(cver or "") and version_tuple(sver or "") and version_tuple(cver) < version_tuple(sver):
         problems.append(f"difyctl {cver} is older than the server ({sver}): re-run "
                         "scripts/install-difyctl.sh, or /dify:setup, to upgrade")
 
