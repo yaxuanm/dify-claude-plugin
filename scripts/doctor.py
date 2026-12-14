@@ -149,11 +149,22 @@ def main():
                             "from this session" if remote else "difyctl is not installed: run /dify:setup to install it")
         else:
             email = find(resume, "email") if resume else None
-            if email or detect.get("env_token"):
+            env_token = detect.get("env_token")
+            login_server = (find(resume, "server") or "").rstrip("/") if resume else ""
+            ws, ws_err = None, None
+            if env_token or (email and login_server in ("", report["server"])):
+                ws, ws_err = run([difyctl, "describe", "workspace", "--json"])
+            if email and not env_token and login_server not in ("", report["server"]):
+                problems.append(f"difyctl is signed in to {login_server}, not to this server: run /dify:setup with "
+                                "this server's URL to switch")
+            elif "auth_expired" in f"{ws} {ws_err}":
+                # A saved login is not proof: the server may have expired or revoked it.
+                problems.append("DIFY_TOKEN is not accepted by this server: create a new one in Dify" if env_token
+                                else "the difyctl sign-in has expired: run /dify:setup to sign in again")
+            elif email or env_token:
                 report["signed_in"] = True
                 report["account"] = email or "DIFY_TOKEN"
-                ws, _ = run([difyctl, "describe", "workspace", "--json"])
-                if ws:
+                if ws and not ws.get("error"):
                     report["workspace"] = {"id": find(ws, "id"), "name": find(ws, "name")}
                 models, err = py("model_status.py", "--difyctl", difyctl)
                 if models and "active_count" in models:
