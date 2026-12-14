@@ -99,6 +99,10 @@ def main():
 
     status, err = run(["sh", str(HERE / "difyctl-status.sh")])
     report["difyctl"] = status or {"error": err}
+    if (status or {}).get("error"):
+        hint = (": a sandbox is blocking its config folder; run this again outside the sandbox, with the user's approval"
+                if "EPERM" in status["error"] or os.environ.get("CODEX_SANDBOX") else "")
+        problems.append(f"difyctl is installed but could not run{hint}. Its error: {status['error']}")
     difyctl = (status or {}).get("path") if (status or {}).get("installed") else None
 
     # Which server: argument, else the console session, else ask.
