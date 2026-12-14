@@ -45,7 +45,7 @@ After hand over, on the user's yes to go live: publish and turn on the web app w
 
 **Dify Enterprise only** (`edition` is `ENTERPRISE` in `detect`): right after publishing, before the smoke test, settle who may open the app. A new app can start as `private` with nobody on its list, and then even its owner is refused: `difyctl run` fails with `access_denied` and `user_not_allowed_for_private_app`. That is the app's access setting, not a sign-in or role problem, and the publish itself worked. Read the current setting with `difyctl describe webapp_access --app-id <app_id> --json`, tell the user what it is, and ask who should have access:
 
-- **All members** (everyone on this Dify server, not only this workspace; say so): on their pick, run `difyctl set webapp_access --app-id <app_id> --access-mode private_all --json`.
+- **All members** (everyone on this Dify server, not only this workspace; say so): on their pick, run `difyctl set webapp_access --app-id <app_id> --access-mode private_all --json`. Warn them first that difyctl cannot undo this: going back to `private` is refused (`webapp_access_mode_console_only`) and has to be done in the Dify console.
 - **Only me, or specific people or groups**: the app stays `private`, and the list can only be edited in the Dify console, not with difyctl. Give them the app's link and ask them to add themselves, plus anyone else, to the web app's access list, and to say when it is done. Without themselves on the list, the smoke test fails.
 
 Mention `sso_verified` or `public` only if they ask for people outside the workspace. Read the setting again afterwards and report it. Never change it without their pick.
