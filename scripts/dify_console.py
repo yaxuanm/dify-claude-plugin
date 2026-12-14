@@ -627,4 +627,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except dify_api.Failure as e:
+        dify_api.out({"error": e.detail}, 1)
