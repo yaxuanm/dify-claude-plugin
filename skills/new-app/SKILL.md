@@ -27,7 +27,7 @@ Below, `console` means `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/dify_console.py"`
 
 ## Path A: difyctl
 
-Follow the `difyctl` skill's `references/build-workflow.md` (spec, plan, build, hand over, each with a human gate). For a first app keep it small: at most three questions, 2 to 5 requirements, 3 acceptance cases, the fewest nodes that meet the spec, built in one or two slices. Its rules win over anything here.
+Follow the `difyctl` skill's `references/build-workflow.md` (spec, plan, build, hand over, each with a human gate). Build the whole app the user asked for, whatever its size: do not cap the number of questions, requirements, acceptance cases, nodes or slices, and do not trim the scope or put parts off unless the user asks. The workflow's rules win over anything here.
 
 If creating the app fails with `access_denied` and the message says the number of apps has reached the limit of the subscription, the workspace is full. It is not a sign-in or role problem, although the hint says permission denied. Stop, tell the user how many apps the workspace has (`total` in `difyctl get console_app --json`) and that difyctl cannot show the plan's limit: a workspace can hold more apps than its plan now allows (the free Sandbox plan allows 5), so deleting one or two may not be enough. Send them to the plan page in Dify to check the limit before they delete anything. Then let them choose: delete an app they no longer need in Dify, upgrade the plan, or use another workspace they belong to. Never delete an app or switch workspace on your own. Keep the spec and plan, and continue from creating the app once there is room.
 
@@ -43,7 +43,7 @@ For an API key, look for one with `difyctl help api key`. If it finds one and it
 
 ### 1. Spec (one gate)
 
-Restate the request, ask only what is missing (at most three questions, one at a time), pick Workflow or Chatflow with one line on why. Look up real resources first so nothing is guessed:
+Restate the request, ask for whatever is missing, one question at a time, pick Workflow or Chatflow with one line on why. Look up real resources first so nothing is guessed:
 
 ```bash
 console models            # use a row's node_model as the LLM node's model; prefer "default"
@@ -52,7 +52,7 @@ console datasets          # only if the app should search a knowledge base
 
 If `active_count` is 0, stop and follow `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/models.md`.
 
-Write `dify-apps/<app-slug>/spec.md` (goal, mode, requirements R1.., 3 to 5 acceptance cases) and `cases.json` (format in the `test-app` skill). Get a yes.
+Write `dify-apps/<app-slug>/spec.md` (goal, mode, requirements R1.., acceptance cases that cover every requirement and the edge cases that matter) and `cases.json` (format in the `test-app` skill). Cover the whole request, whatever its size; do not trim the scope unless the user asks. Get a yes.
 
 ### 2. Build
 
