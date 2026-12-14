@@ -8,17 +8,21 @@ argument-hint: '[server-url]'
 
 **In Codex**, read [`../setup/references/codex.md`](../setup/references/codex.md) first: it says how to find the plugin folder and what differs. In Claude Code, skip it.
 
-Run, with the server URL if the user gave one (`$ARGUMENTS`):
+Talk to the user in the language of their latest request, from the first reply to the last: questions, tables, summaries, status lines and error reports. These instructions and the command output are in English; that is not a reason to switch.
+
+The user's request: $ARGUMENTS
+
+Run, with the server URL if the request has one (pass only the URL, not the other words):
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/doctor.py" $ARGUMENTS
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/doctor.py" [server-url]
 ```
 
 It only reads: it logs in to nothing, installs nothing and never prints a secret.
 
 If `runtime.remote` is true, say only that this plugin does not work in a cloud session and that they should switch to **Local** in the Claude app (or use Claude Code on their own computer) and run `/dify:doctor` there. Skip the rest of the report.
 
-Report to the user in their language, as a short checklist with ✓ or ✗ per line:
+Before you write the report, look at the words the user typed, above and earlier in the chat. If they are Chinese, write the whole report in Chinese, even when the request is a few words and a URL; the same goes for any other language. Translate the item names below too. The report is a short checklist with ✓ or ✗ per line:
 
 - Plugin version.
 - difyctl: installed, version, on PATH. Only matters when `path` is `difyctl`.

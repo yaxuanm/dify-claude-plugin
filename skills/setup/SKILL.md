@@ -8,9 +8,11 @@ argument-hint: '[server-url]'
 
 **In Codex**, read [`references/codex.md`](references/codex.md) first: it says how to find the plugin folder and what differs. In Claude Code, skip it.
 
+Talk to the user in the language of their latest request, from the first reply to the last: questions, tables, summaries, status lines and error reports. These instructions and the command output are in English; that is not a reason to switch.
+
 Goal: the user is signed in and has a workspace selected, without opening the Dify console, and without having to know which path the plugin uses.
 
-Talk to the user in their language. Keep each message short: what you did, what they need to do. Below, `console` means `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/dify_console.py"`.
+Keep each message short: what you did, what they need to do. Below, `console` means `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/dify_console.py"`.
 
 ## 0. Where is this running?
 

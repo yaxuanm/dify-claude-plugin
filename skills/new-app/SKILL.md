@@ -12,7 +12,7 @@ Goal: the user describes what they need and ends up with a Dify app that is buil
 
 The user's request: $ARGUMENTS
 
-Talk to the user in the language of their request, from the first reply to the last, including questions, tables, spec and plan summaries and error reports. These instructions, the difyctl skill and command output are in English; that is not a reason to switch.
+Talk to the user in the language of their latest request, from the first reply to the last: questions, tables, spec and plan summaries, status lines and error reports. These instructions, the `difyctl` skill and the command output are in English; that is not a reason to switch.
 
 ## 0. Connection
 

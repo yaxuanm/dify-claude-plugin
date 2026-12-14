@@ -22,6 +22,12 @@ SHA=$(git -C "$TMP/dify" rev-parse HEAD)
 rm -rf "$ROOT/skills/difyctl"
 cp -R "$TMP/dify/skills/difyctl" "$ROOT/skills/difyctl"
 
+# The one local change to the copy: answer in the user's language.
+awk '{ print } $0 == "# difyctl" && !done { print ""; print "Talk to the user in the language of their latest request, from the first reply to the last, even though this file and the command output are in English."; done = 1 }' \
+  "$ROOT/skills/difyctl/SKILL.md" > "$TMP/SKILL.md"
+grep -q "language of their latest request" "$TMP/SKILL.md" || { echo "could not add the language line to skills/difyctl/SKILL.md" >&2; exit 1; }
+cat "$TMP/SKILL.md" > "$ROOT/skills/difyctl/SKILL.md"
+
 # Record where the copy came from.
 sed -i.bak "s/^difyctl skill commit: .*/difyctl skill commit: $SHA/" "$ROOT/NOTICE" && rm -f "$ROOT/NOTICE.bak"
 echo "synced skills/difyctl from langgenius/dify@$SHA"

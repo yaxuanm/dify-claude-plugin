@@ -1,6 +1,6 @@
 # Dify Claude Code 插件：安装与测试说明
 
-状态：v0.6.5 beta。
+状态：v0.6.6 beta。
 
 ## 一、插件能做什么
 

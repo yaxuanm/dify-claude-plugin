@@ -8,6 +8,8 @@ argument-hint: '[folder or files]'
 
 **In Codex**, read [`../setup/references/codex.md`](../setup/references/codex.md) first: it says how to find the plugin folder and what differs. In Claude Code, skip it.
 
+Talk to the user in the language of their latest request, from the first reply to the last: questions, tables, summaries, status lines and error reports. These instructions and the command output are in English; that is not a reason to switch.
+
 The helper is `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/dify_api.py"`, written below as `dify_api`.
 
 ## 1. Key

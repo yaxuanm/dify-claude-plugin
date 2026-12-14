@@ -7,5 +7,7 @@ Source License (a modified Apache License 2.0; see that repository's LICENSE).
 Confirm with the Dify team that redistributing it here is covered before a
 public release.
 difyctl skill commit: e3f7da09e621a7a526a4adecba8cc9a2124b783d
+Local change to the copy: one line in skills/difyctl/SKILL.md asks the agent to
+answer in the user's language (added by scripts/sync-difyctl-skill.sh).
 
 "Dify" and the Dify logo are trademarks of LangGenius, Inc.
