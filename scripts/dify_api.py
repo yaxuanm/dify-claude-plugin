@@ -56,8 +56,16 @@ def out(obj, code=0):
     sys.exit(code)
 
 
+class Failure(Exception):
+    """A command error. main() prints it; `app test` records it on the case and goes on."""
+
+    def __init__(self, message, **extra):
+        super().__init__(message)
+        self.detail = {"message": message, **extra}
+
+
 def fail(message, **extra):
-    out({"error": {"message": message, **extra}}, 1)
+    raise Failure(message, **extra)
 
 
 # ---------- key store ----------
@@ -265,7 +273,12 @@ def cmd_app(a):
         mode = app_mode(cfg)
         results = []
         for c in cases:
-            r = run_app(cfg, mode, c.get("inputs") or {}, c.get("query"))
+            try:
+                r = run_app(cfg, mode, c.get("inputs") or {}, c.get("query"))
+            except Failure as e:  # one refused case must not lose the others
+                server = e.detail.get("server")
+                message = server.get("message") if isinstance(server, dict) else None
+                r = {"mode": mode, "status": "error", "error": message or e.detail["message"], "detail": e.detail}
             verdict, note = check_case(c, r)
             results.append({"id": c.get("id"), "verdict": verdict, "note": note, "result": r})
         summary = {v: sum(1 for r in results if r["verdict"] == v) for v in ("pass", "fail", "needs_judgement")}
@@ -384,4 +397,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Failure as e:
+        out({"error": e.detail}, 1)
