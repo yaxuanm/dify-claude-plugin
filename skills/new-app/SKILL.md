@@ -48,6 +48,8 @@ Two Chatflow problems that pass every check and only show up from the second tur
 - A `number` conversation variable that a node writes an integer to can fail the whole next turn with `not supported value type integer`. Store it as a `string` and convert it in a Code node.
 - A Question Classifier can run without the conversation history even with memory on, so a bare answer to a follow-up question ("order B20001") gets the wrong class. Keep what the app is waiting for in a conversation variable and put it in the classifier's instruction.
 
+A tool node can also hide a failure: some plugins catch the error themselves and return it as normal text with status `succeeded`, so the node's failure branch never runs (Tavily Search does this). When the app has a requirement for a failing tool, make the tool fail for real in a draft run (for example with an invalid setting, restored right after) and check what the user would see. A wired failure branch is not proof.
+
 A fix for a server error is still a change to the plan. If it changes a node, a variable or its type, ask before you build it, as `build-workflow.md` says, even when the app's behavior stays the same.
 
 After hand over, on the user's yes to go live: publish and turn on the web app with the operations `difyctl help publish` and `difyctl help web app` find.
