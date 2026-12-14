@@ -9,17 +9,12 @@ usage: model_status.py [--difyctl PATH] [--model-type llm]
 """
 import argparse
 import json
+import pathlib
 import shutil
-import subprocess
 import sys
 
-
-def call(cmd):
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
-    try:
-        return json.loads(r.stdout), r.returncode
-    except ValueError:
-        return None, r.returncode or 1
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from cli_result import query  # noqa: E402
 
 
 def rows(obj):
@@ -32,9 +27,9 @@ def rows(obj):
                 return v
             if isinstance(v, dict):
                 inner = rows(v)
-                if inner:
+                if inner is not None:
                     return inner
-    return []
+    return None
 
 
 def has_more(obj):
@@ -52,33 +47,38 @@ def main():
     a = p.parse_args()
     base = [a.difyctl, "get", "model", "--model-type", a.model_type, "--json"]
 
-    first, code = call(base + ["--limit", "100"])
+    first, error = query(base + ["--limit", "100"], timeout=120)
     paged = True
-    if first is None or code != 0:
-        first, code = call(base)
+    # Only retry older catalogs that reject pagination arguments.
+    if error in {"usage_unknown_flag", "unknown_flag", "usage", "exit 2"}:
+        first, error = query(base, timeout=120)
         paged = False
-    if first is None:
-        print(json.dumps({"error": "difyctl get model failed; is difyctl installed and signed in?"}))
+    first_rows = rows(first)
+    if first_rows is None or error:
+        error = error or "unexpected model response"
+        print(json.dumps({"error": error, "active_count": None, "complete": False}))
         sys.exit(1)
 
-    all_rows, page, complete, result = rows(first), 1, True, first
+    all_rows, page, result = first_rows, 1, first
     while has_more(result):
-        if not paged:
-            complete = False
+        if not paged or page >= 50:
+            error = "pagination incomplete"
             break
         page += 1
-        result, code = call(base + ["--limit", "100", "--page", str(page)])
-        if result is None or code != 0 or page > 50:
-            complete = False
+        result, error = query(base + ["--limit", "100", "--page", str(page)], timeout=120)
+        batch = rows(result)
+        if error or batch is None:
+            error = error or "unexpected model response"
             break
-        all_rows += rows(result)
+        all_rows += batch
 
     active = [r for r in all_rows if isinstance(r, dict) and r.get("status") == "active"]
     statuses = sorted({str(r.get("status")) for r in all_rows if isinstance(r, dict)})
     print(json.dumps({
         "active_count": len(active),
         "total": len(all_rows),
-        "complete": complete,
+        "complete": error is None,
+        **({"error": error} if error else {}),
         "statuses_seen": statuses,
         "active_not_shown": max(0, len(active) - 30),  # the list below stops at 30; the rest: difyctl get model
         "active": [{"provider": r.get("provider"), "model": r.get("model") or r.get("name"),

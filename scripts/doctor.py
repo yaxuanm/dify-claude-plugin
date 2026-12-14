@@ -18,6 +18,8 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
+sys.path.insert(0, str(HERE))
+from cli_result import query  # noqa: E402
 
 
 def run(cmd, timeout=60):
@@ -74,6 +76,57 @@ def version_tuple(v):
     return tuple(int(x or 0) for x in m.groups()) if m else ()
 
 
+def check_workspace(report, difyctl, resume, resume_error):
+    problems = report["problems"]
+    detect = report["detect"]
+    env_token = detect.get("env_token")
+    if detect.get("env_server_mismatch"):
+        problems.append("DIFY_SERVER points to a different server. Select the intended environment before setup.")
+        return
+    if not env_token:
+        if resume_error and ("auth_expired" in resume_error or "HTTP 401" in resume_error):
+            problems.append(f"Login expired ({resume_error}). Sign in again with /dify:setup.")
+            return
+        if resume_error and "not_logged_in" in resume_error:
+            problems.append("difyctl is not signed in to this server: run /dify:setup")
+            return
+        if resume_error or not find(resume, "email"):
+            problems.append(f"cannot verify difyctl login ({resume_error or 'no account'}). Check /dify:setup.")
+            return
+        saved = find(resume, "server") or find(resume, "host")
+        if not saved or saved.rstrip("/") != report["server"].rstrip("/"):
+            problems.append(f"difyctl is signed in to {saved or 'an unknown server'}, not to this server: run "
+                            "/dify:setup with this server's URL to switch")
+            return
+
+    ws, error = query([difyctl, "describe", "workspace", "--json"])
+    if error or not find(ws, "id"):
+        detail = error or "missing workspace id"
+        if "auth_expired" in detail or "HTTP 401" in detail:
+            hint = "Check the environment credential." if env_token else "Sign in again with /dify:setup."
+        elif detail in ("config_permission_denied", "EPERM", "EACCES"):
+            hint = "Check config folder permissions and sandbox access."
+        else:
+            hint = "Check connectivity and workspace selection with difyctl get workspace --json."
+        problems.append(f"cannot verify workspace ({detail}). {hint}")
+        return
+    workspace_id = find(ws, "id")
+    if os.environ.get("DIFY_WORKSPACE_ID") and os.environ["DIFY_WORKSPACE_ID"] != workspace_id:
+        problems.append("Workspace differs from DIFY_WORKSPACE_ID. Check the selected workspace.")
+        return
+    report["signed_in"] = True
+    report["account"] = "DIFY_TOKEN" if env_token else find(resume, "email")
+    report["workspace"] = {"id": workspace_id, "name": find(ws, "name")}
+    models, _ = py("model_status.py", "--difyctl", difyctl)
+    if not models or models.get("active_count") is None or not models.get("complete"):
+        detail = (models or {}).get("error") or "incomplete response"
+        problems.append(f"could not list all models ({detail})")
+        report["models"]["complete"] = False
+        return
+    report["models"] = {"active_count": models["active_count"], "complete": True,
+                        "active": [f"{m.get('provider')}/{m.get('model')}" for m in models.get("active") or []][:20]}
+
+
 def main():
     server_arg = sys.argv[1] if len(sys.argv) > 1 else None
     report = {"plugin_version": None, "difyctl": None, "server": None, "path": None,
@@ -120,9 +173,9 @@ def main():
         console_server = None
     server = server_arg or os.environ.get("DIFY_SERVER") or console_server
 
-    resume = None
-    if difyctl and not outdated:
-        resume, _ = run([difyctl, "login", "--resume", "--json"])
+    resume, resume_error = None, None
+    if difyctl and not outdated and not (os.environ.get("DIFY_SERVER") and os.environ.get("DIFY_TOKEN")):
+        resume, resume_error = query([difyctl, "login", "--resume", "--json"])
         if not server and resume:
             server = find(resume, "server") or find(resume, "host")
 
@@ -145,7 +198,7 @@ def main():
         return
     report["server"] = detect.get("server")
     report["path"] = detect.get("path")
-    report["detect"] = {k: detect.get(k) for k in ("cloud", "edition", "openapi", "openapi_version", "env_token", "console_reachable")}
+    report["detect"] = {k: detect.get(k) for k in ("cloud", "edition", "openapi", "openapi_version", "env_token", "env_server_mismatch", "console_reachable")}
 
     if detect.get("network_blocked"):
         problems.append(detect.get("next"))
@@ -154,7 +207,7 @@ def main():
             problems.append(f"{report['server']} cannot be reached from this cloud sandbox. If it is on the user's "
                             "computer or network, that is expected; use Claude Code on their computer for it")
         else:
-            problems.append("no Dify answered at this URL: check the address and that the server is running")
+            problems.append("No response. Check network and sandbox access, the server address and availability.")
     elif detect.get("path") == "difyctl":
         if not difyctl:
             problems.append("difyctl is not installed in this cloud sandbox (the one on the user's computer is not "
@@ -163,32 +216,8 @@ def main():
         elif outdated:
             problems.append(upgrade_first)
         else:
-            email = find(resume, "email") if resume else None
-            env_token = detect.get("env_token")
-            login_server = (find(resume, "server") or "").rstrip("/") if resume else ""
-            ws, ws_err = None, None
-            if env_token or (email and login_server in ("", report["server"])):
-                ws, ws_err = run([difyctl, "describe", "workspace", "--json"])
-            if email and not env_token and login_server not in ("", report["server"]):
-                problems.append(f"difyctl is signed in to {login_server}, not to this server: run /dify:setup with "
-                                "this server's URL to switch")
-            elif "auth_expired" in f"{ws} {ws_err}":
-                # A saved login is not proof: the server may have expired or revoked it.
-                problems.append("DIFY_TOKEN is not accepted by this server: create a new one in Dify" if env_token
-                                else "the difyctl sign-in has expired: run /dify:setup to sign in again")
-            elif email or env_token:
-                report["signed_in"] = True
-                report["account"] = email or "DIFY_TOKEN"
-                if ws and not ws.get("error"):
-                    report["workspace"] = {"id": find(ws, "id"), "name": find(ws, "name")}
-                models, err = py("model_status.py", "--difyctl", difyctl)
-                if models and "active_count" in models:
-                    report["models"] = {"active_count": models["active_count"], "complete": models.get("complete"),
-                                        "active": [f"{m.get('provider')}/{m.get('model')}" for m in models.get("active") or []][:20]}
-                else:
-                    problems.append(f"could not list models: {err}")
-            elif not status.get("error"):  # if it cannot run at all, that is the problem to fix, not the sign-in
-                problems.append("difyctl is not signed in to this server: run /dify:setup")
+            if not status.get("error"):  # if it cannot run at all, that is the problem to fix, not the sign-in
+                check_workspace(report, difyctl, resume, resume_error)
     else:  # console path
         who, err = py("dify_console.py", "whoami")
         if who and not who.get("error") and (who.get("server") or "").rstrip("/") == report["server"]:
@@ -201,6 +230,8 @@ def main():
                                     "active": [f"{m.get('provider')}/{m.get('model')}" for m in models.get("models") or []
                                                if m.get("status") == "active"][:20],
                                     "default": models.get("default")}
+            else:
+                problems.append("Could not list console models. Check workspace permissions and connectivity.")
         else:
             problems.append("not signed in to this server: run /dify:setup (opens a sign-in window)")
 

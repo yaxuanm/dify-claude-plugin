@@ -27,7 +27,7 @@ Before you write the report, look at the words the user typed, above and earlier
 - Plugin version.
 - difyctl: installed, version, on PATH. Only matters when `path` is `difyctl`.
 - Server and path: `difyctl` (official API) or `console` (browser sign-in fallback), and whether it is Dify Cloud.
-- Signed in: account and workspace.
+- Signed in: report account and workspace only after verification. A failed workspace check means unverified. Explain the reason from problems, and do not infer logout or zero models from missing values.
 - Models: how many active LLMs, and the first few by name.
 - Saved API keys: alias, base URL and the masked key, exactly as printed.
 

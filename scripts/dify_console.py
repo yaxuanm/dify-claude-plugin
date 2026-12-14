@@ -237,6 +237,8 @@ def cmd_where(a):
 
 def cmd_detect(a):
     server = norm_server(a.server)
+    env_server = os.environ.get("DIFY_SERVER")
+    has_credentials = bool(env_server and os.environ.get("DIFY_TOKEN"))
     oa_status, oa = probe(server + "/openapi/v1/_version")
     fs_status, fs = probe(server + "/console/api/system-features")
     fs = fs or {}
@@ -247,7 +249,8 @@ def cmd_detect(a):
         "edition": fs.get("deployment_edition"),
         "openapi": oa_status == 200,
         "openapi_version": oa,
-        "env_token": bool(os.environ.get("DIFY_SERVER") and os.environ.get("DIFY_TOKEN")),
+        "env_token": has_credentials and norm_server(env_server) == server,
+        "env_server_mismatch": has_credentials and norm_server(env_server) != server,
         "console_reachable": fs_status == 200,
         "login": {
             "password": fs.get("enable_email_password_login"),
@@ -559,21 +562,36 @@ def cmd_publish(a):
     out({"published": True, "created_at": r.get("created_at"), "result": r.get("result")})
 
 
+def key_target(c, alias):
+    if alias == "env":
+        fail("env is reserved for DIFY_API_KEY")
+    workspaces = c.call("GET", "/workspaces").get("workspaces", [])
+    workspace_id = next((w.get("id") for w in workspaces if w.get("current")), None)
+    if not workspace_id or os.environ.get("DIFY_WORKSPACE_ID", workspace_id) != workspace_id:
+        fail("Verify the current console workspace before saving a key.")
+    return dify_api.load_keys(), workspace_id
+
+
 def cmd_api_key(a):
     c = current(a)
+    store, workspace_id = key_target(c, a.alias)
     detail = app_detail(c, a.app_id)
+    base = (detail.get("api_base_url") or default_service_base(c.server)).rstrip("/")
+    prev = store.get(a.alias)
+    if prev and (prev.get("app_id") != a.app_id or prev.get("base_url") != base
+                 or prev.get("workspace_id") != workspace_id or not prev.get("key")):
+        fail("Alias already in use. Pick a new alias for this app and workspace.")
     if not detail.get("enable_api"):
         c.call("POST", f"/apps/{a.app_id}/api-enable", {"enable_api": True})
-    store = dify_api.load_keys()
-    prev = store.get(a.alias) or {}
-    if prev.get("app_id") == a.app_id and prev.get("key"):
-        out({"alias": a.alias, "source": "existing", "key": dify_api.mask(prev["key"]), "base_url": prev.get("base_url")})
+    if prev:
+        out({"alias": a.alias, "source": "existing", "key": dify_api.mask(prev["key"]), "base_url": base})
     # Listed keys come back masked, so a usable key must be created here.
     keys = [c.call("POST", f"/apps/{a.app_id}/api-keys", {})]
     source = "created"
     token = keys[0].get("token")
-    base = detail.get("api_base_url") or default_service_base(c.server)
-    store[a.alias] = {"key": token, "base_url": base.rstrip("/"), "app_id": a.app_id}
+    if not token:
+        fail("the server returned no key")
+    store[a.alias] = {"key": token, "base_url": base, "app_id": a.app_id, "workspace_id": workspace_id}
     dify_api.save_keys(store)
     out({"alias": a.alias, "source": source, "key": dify_api.mask(token), "base_url": base,
          "next": f"dify_api.py app test {a.alias} <cases.json>"})
@@ -581,12 +599,14 @@ def cmd_api_key(a):
 
 def cmd_kb_key(a):
     c = current(a)
+    store, workspace_id = key_target(c, a.alias)
+    if a.alias in store:
+        fail("Alias already in use. Pick a new alias for this knowledge key.")
     r = c.call("POST", "/datasets/api-keys", {})
     token = r.get("token")
     if not token:
         fail("the server returned no key")
-    store = dify_api.load_keys()
-    store[a.alias] = {"key": token, "base_url": default_service_base(c.server)}
+    store[a.alias] = {"key": token, "base_url": default_service_base(c.server), "workspace_id": workspace_id}
     dify_api.save_keys(store)
     out({"alias": a.alias, "key": dify_api.mask(token), "base_url": store[a.alias]["base_url"],
          "note": "workspace-wide Knowledge API key"})

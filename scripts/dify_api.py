@@ -10,7 +10,7 @@ Keys
   alias in ~/.config/dify-claude-plugin/keys.json (mode 0600), or passed in the
   DIFY_API_KEY environment variable with --alias env.
 
-  key set <alias> [--base-url URL]   prompt for the key without echo and save it
+  key set <alias> [--base-url URL] [--workspace-id ID]   save a key for one target
   key list                           aliases, base URLs and key prefixes
   key remove <alias>
 
@@ -99,6 +99,17 @@ def resolve(alias):
     if alias not in keys:
         fail(f"no key saved as {alias!r}", hint=f"ask the user to run: python3 {pathlib.Path(__file__).resolve()} key set {alias}")
     return keys[alias]
+
+
+def checked_key(a):
+    cfg = resolve(a.alias)
+    if a.expect_base_url and cfg["base_url"].rstrip("/") != a.expect_base_url.rstrip("/"):
+        fail("API base URL mismatch. Select a different alias for this server.")
+    bound = cfg.get("workspace_id")
+    expected = a.expect_workspace_id or os.environ.get("DIFY_WORKSPACE_ID")
+    if expected and expected != bound:
+        fail("Workspace mismatch or unbound alias. Use a key saved for the intended workspace.")
+    return cfg
 
 
 def mask(key):
@@ -253,7 +264,7 @@ def check_case(case, result):
 
 
 def cmd_app(a):
-    cfg = resolve(a.alias)
+    cfg = checked_key(a)
     if a.action == "info":
         info = request(cfg, "GET", "/info")
         params = request(cfg, "GET", "/parameters")
@@ -299,7 +310,7 @@ def cmd_app(a):
 # ---------- knowledge ----------
 
 def cmd_kb(a):
-    cfg = resolve(a.alias)
+    cfg = checked_key(a)
     if a.action == "list":
         r = request(cfg, "GET", "/datasets", query={"page": 1, "limit": 100})
         out({"datasets": [{k: d.get(k) for k in ("id", "name", "description", "document_count", "indexing_technique")}
@@ -351,16 +362,26 @@ def cmd_kb(a):
 def cmd_key(a):
     keys = load_keys()
     if a.action == "set":
+        if a.alias == "env":
+            fail("env is reserved for DIFY_API_KEY")
+        base = (a.base_url or CLOUD_BASE).rstrip("/")
+        prev = keys.get(a.alias)
+        if prev and (prev.get("base_url") != base or prev.get("workspace_id") != a.workspace_id
+                     or not a.replace):
+            fail("Alias already in use. Pick a new alias or use --replace for the same target.")
         if not sys.stdin.isatty():
             fail("run this in your own terminal so the key is typed, not pasted into the chat")
         key = getpass.getpass(f"Dify API key for {a.alias} (input hidden): ").strip()
         if not key:
             fail("no key entered")
-        keys[a.alias] = {"key": key, "base_url": (a.base_url or CLOUD_BASE).rstrip("/")}
+        keys[a.alias] = {"key": key, "base_url": base}
+        if a.workspace_id:
+            keys[a.alias]["workspace_id"] = a.workspace_id
         save_keys(keys)
         out({"saved": a.alias, "base_url": keys[a.alias]["base_url"], "key": mask(key), "file": str(KEYS_FILE)})
     if a.action == "list":
-        out({"keys": [{"alias": k, "base_url": v["base_url"], "key": mask(v["key"])} for k, v in sorted(keys.items())]})
+        out({"keys": [{"alias": k, "base_url": v["base_url"], "workspace_id": v.get("workspace_id"),
+                       "key": mask(v["key"])} for k, v in sorted(keys.items())]})
     if a.action == "remove":
         existed = keys.pop(a.alias, None) is not None
         save_keys(keys)
@@ -373,6 +394,8 @@ def main():
 
     k = sub.add_parser("key").add_subparsers(dest="action", required=True)
     s = k.add_parser("set"); s.add_argument("alias"); s.add_argument("--base-url")
+    s.add_argument("--workspace-id", help="workspace this credential belongs to (user supplied)")
+    s.add_argument("--replace", action="store_true", help="rotate an alias for the same target")
     k.add_parser("list")
     r = k.add_parser("remove"); r.add_argument("alias")
 
@@ -391,6 +414,11 @@ def main():
     x = kb.add_parser("add"); x.add_argument("alias"); x.add_argument("dataset_id"); x.add_argument("paths", nargs="+")
     x = kb.add_parser("status"); x.add_argument("alias"); x.add_argument("dataset_id"); x.add_argument("batch")
     x = kb.add_parser("retrieve"); x.add_argument("alias"); x.add_argument("dataset_id"); x.add_argument("--query", required=True); x.add_argument("--top-k", type=int)
+
+    for commands in (ap, kb):
+        for parser in commands.choices.values():
+            parser.add_argument("--expect-base-url", help="require this API base URL before making requests")
+            parser.add_argument("--expect-workspace-id", help="require a matching saved workspace binding")
 
     a = p.parse_args()
     {"key": cmd_key, "app": cmd_app, "kb": cmd_kb}[a.group](a)

@@ -16,6 +16,10 @@ If difyctl is signed in to the user's server (see the `setup` skill), prefer its
 
 ## 1. Key
 
+Check `dify_api key list` for the intended API base and workspace. A saved alias may point to a different server. For Dify Cloud the API base is `https://api.dify.ai/v1`. For a self-hosted server use its configured service endpoint. Use a separate alias for each target. Preserve existing aliases. A manually entered workspace ID records the user's selection and cannot prove the key's scope.
+
+For each `dify_api app` command below append `--expect-base-url <api-base>` and, when the workspace is known, `--expect-workspace-id <id>`. Pass `--workspace-id <id>` when saving the key. For a legacy unbound alias, confirm the target before reuse. If the workspace cannot be verified, use a fresh alias bound to the intended workspace before writing. Never fall back to a different server because its key is available.
+
 Run `dify_api key list`. If no alias fits and the session is signed in through the console path (`setup` skill, Path B), create one without the console: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/dify_console.py" api-key <app_id> --alias <alias>` (look up the id with `... dify_console.py apps`). Otherwise ask the user to create a key for the app (in Dify: the app's **API Access** page → **API Key**) and save it **in their own terminal**, so the key never enters the chat:
 
 ```bash

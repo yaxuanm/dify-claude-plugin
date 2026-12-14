@@ -41,7 +41,7 @@ Never say the app is ready to publish on `check console_app release` alone. The 
 
 If creating the app fails with `access_denied` and the message says the number of apps has reached the limit of the subscription, the workspace is full. It is not a sign-in or role problem, although the hint says permission denied. Stop, tell the user how many apps the workspace has (`total` in `difyctl get console_app --json`) and that difyctl cannot show the plan's limit: a workspace can hold more apps than its plan now allows (the free Sandbox plan allows 5), so deleting one or two may not be enough. Send them to the plan page in Dify to check the limit before they delete anything. Then let them choose: delete an app they no longer need in Dify, upgrade the plan, or use another workspace they belong to. Never delete an app or switch workspace on your own. Keep the spec and plan, and continue from creating the app once there is room.
 
-When you test one node, the key that overrides an input depends on the node type. An LLM node takes the variable reference (`"#start.feedback#"`); a Code node takes its own input variable name (`"text"`); Knowledge Retrieval and Parameter Extractor take `"query"`. With the wrong key the run still says `succeeded` but silently reuses the last draft run's values. So check that the result's inputs show the value you sent before you count the test; if they do not, try the other form.
+When you test one node, the key that overrides an input depends on the node type. An LLM node takes the variable reference (`"#start.feedback#"`); a Code node takes its own input variable name (`"text"`); Knowledge Retrieval and Parameter Extractor take `"query"`. With the wrong key the run still says `succeeded` but silently reuses the last draft run's values. So check that the result's inputs show the value you sent before you count the test; if they do not, try the other form. If the result does not show its inputs, send a distinctive value whose effect you can see in the output. If you cannot prove the override worked, call the test inconclusive. Repeat only tests without side effects.
 
 Two Chatflow problems that pass every check and only show up from the second turn (seen on Dify 1.20), so design around them in the plan and always test with at least two turns in one conversation:
 
@@ -61,7 +61,7 @@ After hand over, on the user's yes to go live: publish and turn on the web app w
 
 Mention `sso_verified` or `public` only if they ask for people outside the workspace. Read the setting again afterwards and report it. Never change it without their pick.
 
-For an API key, look for one with `difyctl help api key`. If it finds one and it would print the key, give the user that command to run in their own terminal, piped into `dify_api key set <app-slug> --base-url <server>/v1`, so the key never reaches the chat. If the catalog has none, say so plainly, then give the user the console path (app → **API Access** → **API Key** → create) and have them save it in their own terminal with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/dify_api.py" key set <app-slug> --base-url <server>/v1`. Never ask for the key in the chat. Then smoke test with `dify_api app test <app-slug> <cases.json>`.
+For a published smoke test use `difyctl run console_app <mode>` with the confirmed workspace. When the user needs a Service API key, follow the test-app skill. The key setter requires an interactive terminal. Never pipe a credential into it. Dify Cloud uses https://api.dify.ai/v1 even when the console is https://cloud.dify.ai.
 
 ## Path B: console
 
