@@ -85,6 +85,8 @@ Only when the user asks. Say first what it affects, then run the one for the cur
 - Path A: `difyctl logout --json`. The plugin shares its sign-in with the difyctl in the user's terminal, so this signs out both.
 - Path B: `console logout`. It deletes this server's saved session cookies on this computer.
 
+A server keeps one difyctl sign-in per account and computer. Signing in again to the same server, even with a different `DIFY_CONFIG_DIR`, ends the earlier one, which then fails with `auth_expired`.
+
 To switch server or account, sign out and run this skill again. Saved API keys are separate and stay where they are; say so.
 
 ## 3. Check for a model (both paths)
