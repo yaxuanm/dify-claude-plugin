@@ -80,6 +80,7 @@ def main():
         "total": len(all_rows),
         "complete": complete,
         "statuses_seen": statuses,
+        "active_not_shown": max(0, len(active) - 30),  # the list below stops at 30; the rest: difyctl get model
         "active": [{"provider": r.get("provider"), "model": r.get("model") or r.get("name"),
                     "node_model": r.get("node_model")} for r in active][:30],
     }, ensure_ascii=False, indent=2))
