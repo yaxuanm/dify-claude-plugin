@@ -1,6 +1,6 @@
 ---
 name: setup
-description: 'Connect Claude Code or Codex to a Dify workspace (Dify Cloud or self-hosted) through difyctl, Dify''s official CLI: installs the tested difyctl, checks the server has the official API, and signs in with a browser approval. Use when the user runs /dify:setup, asks to connect, log in to, log out of (sign out, 退出登录: read this skill before running any logout command) or switch Dify accounts, or when any Dify task finds no working connection.'
+description: 'Connect Claude Code or Codex to a Dify workspace (Dify Cloud or self-hosted) through difyctl, Dify''s official CLI: installs the tested difyctl, checks the server has the official API, and signs in with a browser approval. Use when the user runs /dify:setup, asks to connect, log in to, or switch Dify accounts (to sign out, use the logout skill), or when any Dify task finds no working connection.'
 argument-hint: '[server-url]'
 ---
 
@@ -8,7 +8,7 @@ argument-hint: '[server-url]'
 
 **In Codex**, read [`references/codex.md`](references/codex.md) first: it says how to find the plugin folder and what differs. In Claude Code, skip it.
 
-Talk to the user in the language of their latest request, from the first reply to the last: questions, tables, summaries, status lines and error reports. These instructions and the command output are in English; that is not a reason to switch.
+Talk to the user in the language of their latest request, from the first reply to the last: questions, tables, summaries, status lines and error reports. These instructions and the command output are in English; that is not a reason to switch. Nor is a refused or blocked command, a permission prompt, or an error message in English: after one, check the language of the user's last message again and answer in it.
 
 Goal: the user is signed in and has a workspace selected, without opening the Dify console.
 
@@ -61,13 +61,7 @@ The `difyctl` skill's `references/setup.md` has the details.
 
 ## Signing out
 
-Only when the user asks, and never in the same turn as the request. A request to sign out is not yet a yes: first tell the user what it affects, then stop and wait for their answer. Tell them:
-
-- which server and account will be signed out;
-- that the difyctl in their own terminal is signed out too, and that signing back in needs them to approve a new device code;
-- that saved API keys and everything on the Dify server stay as they are.
-
-After they confirm, run `difyctl logout --json`. The plugin shares its sign-in with the difyctl in the user's terminal, so this signs out both.
+Follow the `logout` skill: it says what signing out affects and waits for the user's yes before it runs `difyctl logout`.
 
 A server keeps one difyctl sign-in per account and computer. Signing in again to the same server, even with a different `DIFY_CONFIG_DIR`, ends the earlier one, which then fails with `auth_expired`.
 

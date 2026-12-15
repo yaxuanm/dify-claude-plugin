@@ -8,7 +8,7 @@ argument-hint: '[key alias] [cases file]'
 
 **In Codex**, read [`../setup/references/codex.md`](../setup/references/codex.md) first: it says how to find the plugin folder and what differs. In Claude Code, skip it.
 
-Talk to the user in the language of their latest request, from the first reply to the last: questions, tables, summaries, status lines and error reports. These instructions and the command output are in English; that is not a reason to switch.
+Talk to the user in the language of their latest request, from the first reply to the last: questions, tables, summaries, status lines and error reports. These instructions and the command output are in English; that is not a reason to switch. Nor is a refused or blocked command, a permission prompt, or an error message in English: after one, check the language of the user's last message again and answer in it.
 
 The helper is `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/dify_api.py"` (standard library only). Every command prints JSON. Below it is written as `dify_api`. On Windows use the Python command the `setup` skill found (`py -3` where `python3` is missing), here and in the commands you give the user.
 
@@ -38,6 +38,8 @@ Run `dify_api key list`. If no alias fits, ask the user to create a key for the 
 python3 "<plugin root>/scripts/dify_api.py" key set <alias>                 # Dify Cloud
 python3 "<plugin root>/scripts/dify_api.py" key set <alias> --base-url https://<host>/v1   # self-hosted
 ```
+
+The command checks the key with the server before saving it. If the server refuses it, nothing is saved and the terminal says `Not saved`: ask the user to copy the whole key again (and check the server address), then run it again. Check with `dify_api key list` after they say it is done.
 
 Print the expanded path for them (`echo "${CLAUDE_PLUGIN_ROOT}"`). It has to be a terminal window of their own: the command asks for the key with hidden input, which Claude Code's `!` prompt cannot do. Never ask them to paste a key into the chat; if they do, do not repeat it, and suggest they rotate it.
 

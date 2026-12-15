@@ -42,9 +42,15 @@ def main():
         sys.exit("STOPPED: this needs a terminal window where you can type. Claude Code's `!` prompt cannot read "
                  "hidden input, so nothing was added. Open your own terminal (Terminal, iTerm, PowerShell) and run "
                  "the same command there.")
-    agent = a.bin or shutil.which(a.agent)
-    if not agent:
-        sys.exit(f"`{a.agent}` was not found on PATH. Pass its full path with --bin.")
+    # Check the command before asking for the URL, so a wrong path never wastes the secret's entry.
+    if a.bin:
+        agent = shutil.which(a.bin)
+        if not agent:
+            sys.exit(f"--bin {a.bin}: no such program, or it cannot be run. Check the path. Nothing was asked or added.")
+    else:
+        agent = shutil.which(a.agent)
+        if not agent:
+            sys.exit(f"`{a.agent}` was not found on PATH. Pass its full path with --bin. Nothing was asked or added.")
 
     url = getpass.getpass("Dify MCP Server URL (hidden): ").strip()
     if not URL_SHAPE.match(url):

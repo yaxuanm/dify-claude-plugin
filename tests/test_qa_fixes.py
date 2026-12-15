@@ -31,7 +31,7 @@ class QaFixes(unittest.TestCase):
         buf = io.StringIO()
         with patch.object(sys, "argv", ["dify_api.py", "key", "set", *args]), patch.object(sys, "stdin", Pipe("app-fixture\n")), \
              patch.object(dify_api, "load_keys", return_value=saved), patch.object(dify_api, "save_keys"), \
-             patch.object(dify_api, "try_key", return_value="not checked in tests"), \
+             patch.object(dify_api, "try_key", return_value=("unknown", "not checked in tests")), \
              contextlib.redirect_stdout(buf), contextlib.suppress(SystemExit):
             dify_api.main()
         return saved

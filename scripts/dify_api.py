@@ -42,6 +42,7 @@ import json
 import mimetypes
 import os
 import pathlib
+import re
 import sys
 import time
 import urllib.error
@@ -53,6 +54,7 @@ CLOUD_BASE = "https://api.dify.ai/v1"
 USER = "dify-claude-plugin"
 CONF_DIR = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", pathlib.Path.home() / ".config")) / "dify-claude-plugin"
 KEYS_FILE = CONF_DIR / "keys.json"
+KEY_SHAPE = re.compile(r"^(app|dataset)-[A-Za-z0-9_-]{4,}$")
 TEXT_EXT = {".txt", ".md", ".markdown"}
 
 
@@ -368,9 +370,18 @@ def read_text_file(path):
 
 
 def process_rule(a):
-    """Dify's automatic chunking, or a custom one when any --chunk-* option is given."""
+    """Dify's automatic chunking, or a custom one when any --chunk-* option is given. Checked before any upload."""
     if a.chunk_separator is None and a.chunk_size is None and a.chunk_overlap is None:
         return {"mode": "automatic"}
+    # Dify accepts 50-4000 tokens; a value outside that can leave a document in an error state.
+    if a.chunk_size is not None and not 50 <= a.chunk_size <= 4000:
+        fail(f"--chunk-size {a.chunk_size} is out of range: Dify accepts 50 to 4000 tokens. Nothing was uploaded")
+    size = a.chunk_size or 500
+    if a.chunk_overlap is not None and not 0 <= a.chunk_overlap < size:
+        fail(f"--chunk-overlap {a.chunk_overlap} must be at least 0 and smaller than the chunk size ({size}). "
+             "Nothing was uploaded")
+    if a.chunk_separator is not None and not a.chunk_separator:
+        fail("--chunk-separator is empty. Nothing was uploaded")
     return {"mode": "custom", "rules": {
         "pre_processing_rules": [{"id": "remove_extra_spaces", "enabled": True},
                                  {"id": "remove_urls_emails", "enabled": False}],
@@ -395,10 +406,11 @@ def cmd_kb(a):
         r = request(cfg, "POST", "/datasets", body)
         out({"id": r.get("id"), "name": r.get("name"), "indexing_technique": r.get("indexing_technique")})
     if a.action == "add":
+        rule = process_rule(a)
         added, failed = [], []
         for p in a.paths:  # one bad file must not lose the batch ids of the files already uploaded
             path = pathlib.Path(p)
-            settings = {"indexing_technique": "high_quality", "process_rule": process_rule(a)}
+            settings = {"indexing_technique": "high_quality", "process_rule": rule}
             try:
                 if not path.is_file():
                     fail("not a file")
@@ -452,17 +464,19 @@ def cmd_kb(a):
 # ---------- keys ----------
 
 def try_key(cfg):
-    """One read-only call that the key's kind allows: does the server accept it?"""
+    """(verdict, text): one read-only call the key's kind allows. verdict is "ok", "refused" or "unknown"."""
     key = cfg.get("key") or ""
     path, query = ("/datasets", {"page": 1, "limit": 1}) if key.startswith("dataset-") else ("/info", None)
     try:
         request(cfg, "GET", path, query=query, timeout=20)
-        return "the server accepts this key"
+        return "ok", "the server accepts this key"
     except Failure as e:
         status = e.detail.get("http_status")
         if status in (401, 403) and not e.detail.get("rate_limited"):
-            return f"the server refused this key (HTTP {status}); check you copied all of it and the --base-url"
-        return f"not verified ({e.detail.get('message')})"
+            return "refused", f"the server refused this key (HTTP {status}): check that you copied all of it"
+        if status == 404 or "web page" in str(e.detail.get("message")):
+            return "refused", f"{cfg['base_url']} is not this key's API address (HTTP {status}): check --base-url"
+        return "unknown", f"not verified, the server could not be asked ({e.detail.get('message')})"
 
 
 def cmd_key(a):
@@ -484,11 +498,18 @@ def cmd_key(a):
             key = getpass.getpass(f"Dify API key for {a.alias} (input hidden): ").strip()
         if not key:
             fail("no key entered")
+        if not KEY_SHAPE.match(key):
+            fail("that is not a Dify API key: an app key starts with app- and a Knowledge API key with dataset-. "
+                 "Nothing was saved; run the command again and paste the whole key")
+        verdict, check = try_key({"key": key, "base_url": base})
+        if verdict == "refused":
+            # Never keep a key the server turned down: every later command would fail with it.
+            print(f"Not saved: {check}. Run the command again.", file=sys.stderr)
+            fail(f"not saved: {check}", hint="run key set again with the right key and --base-url")
         keys[a.alias] = {"key": key, "base_url": base}
         if a.workspace_id:
             keys[a.alias]["workspace_id"] = a.workspace_id
         save_keys(keys)
-        check = try_key(keys[a.alias])
         # The JSON goes to stdout for the agent; this line is for the person at the terminal.
         print(f"Saved as {a.alias!r} ({mask(key)}) in {KEYS_FILE}. Check: {check}. "
               "Go back to the chat and reply \"done\".", file=sys.stderr)

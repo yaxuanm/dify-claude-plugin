@@ -15,6 +15,7 @@ Connect your Dify workspace (Dify Cloud or self-hosted), describe the app you ne
 | `/dify:test-app` | Runs acceptance cases against a published app through the Service API, reads failed runs and logs, suggests fixes. | Any Dify, including Cloud |
 | `/dify:knowledge` | Creates a knowledge base from local files and tests retrieval through the Knowledge API. | Any Dify, including Cloud |
 | `/dify:connect-app` | Turns a published Dify app into a tool Claude Code can call, through the app's built-in MCP server. | Any Dify, including Cloud |
+| `/dify:logout` | Signs out of Dify after saying what it affects (the difyctl in your terminal too) and getting your yes. | Any Dify, including Cloud |
 | `/dify:doctor` | One read-only health report: difyctl, server, sign-in, workspace, models, saved keys (masked), and what to fix. | Any Dify, including Cloud |
 | `difyctl` skill | Dify's official agent skill for the `difyctl` CLI: every operation the server publishes. | Cloud, self-hosted 1.20+ (on by default), or 1.19 with `OPENAPI_ENABLED=true` |
 
@@ -92,7 +93,7 @@ The plugin drives [`difyctl`](https://github.com/langgenius/dify/tree/main/cli),
 
 ## Sign out
 
-Ask Claude to "sign out of Dify". It runs `difyctl logout`, which also signs out the difyctl in your terminal, because they share one sign-in. API keys you saved stay in `~/.config/dify-claude-plugin/keys.json` until you delete them.
+Ask Claude to "sign out of Dify", or run `/dify:logout`. It tells you what is affected, waits for your yes, then runs `difyctl logout`, which also signs out the difyctl in your terminal, because they share one sign-in. API keys you saved stay in `~/.config/dify-claude-plugin/keys.json` until you delete them.
 
 ## Privacy
 
@@ -143,6 +144,7 @@ skills/test-app/                  /dify:test-app
 skills/knowledge/                 /dify:knowledge
 skills/connect-app/               /dify:connect-app
 skills/doctor/                    /dify:doctor
+skills/logout/                    /dify:logout
 skills/difyctl/                   official difyctl skill (synced from upstream)
 scripts/                          difyctl install and status, server check, DSL validator, Service/Knowledge API helper, upstream sync, doctor, model status, model key entry
 tests/                            offline tests

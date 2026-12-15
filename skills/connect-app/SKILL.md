@@ -8,7 +8,7 @@ argument-hint: '[app name]'
 
 **In Codex**, read [`../setup/references/codex.md`](../setup/references/codex.md) first: it says how to find the plugin folder and what differs. In Claude Code, skip it.
 
-Talk to the user in the language of their latest request, from the first reply to the last: questions, tables, summaries, status lines and error reports. These instructions and the command output are in English; that is not a reason to switch.
+Talk to the user in the language of their latest request, from the first reply to the last: questions, tables, summaries, status lines and error reports. These instructions and the command output are in English; that is not a reason to switch. Nor is a refused or blocked command, a permission prompt, or an error message in English: after one, check the language of the user's last message again and answer in it.
 
 Goal: one of the user's Dify apps becomes a tool Claude can call in this and later sessions. Typical uses: ask the company knowledge-base bot, run a review or extraction workflow on files in the repo, trigger an internal automation.
 
