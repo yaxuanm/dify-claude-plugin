@@ -39,11 +39,13 @@ same("marketplace plugins", [p["name"] for p in claude_market["plugins"]], [p["n
 for p in claude_market["plugins"]:
     same(f"marketplace version of {p['name']}", p.get("version"), claude.get("version"))
     # Released installs follow the tag, never main: the entry must point at this version's tag.
+    # A "github" source makes Claude Code fetch over SSH on update, which fails without a GitHub SSH key
+    # ("Host key verification failed"); an https "url" source works for everyone.
     src = p.get("source")
-    if not isinstance(src, dict) or src.get("source") != "github":
-        errors.append(f"marketplace source of {p['name']}: must be a github source pinned to a release tag")
+    if not isinstance(src, dict) or src.get("source") != "url":
+        errors.append(f"marketplace source of {p['name']}: must be an https url source pinned to a release tag")
     else:
-        same(f"marketplace source.repo of {p['name']}", src.get("repo"), claude.get("repository", "").replace("https://github.com/", "", 1))
+        same(f"marketplace source.url of {p['name']}", src.get("url"), claude.get("repository", "") + ".git")
         same(f"marketplace source.ref of {p['name']}", src.get("ref"), f"v{claude.get('version')}")
 
 # The difyctl the plugin installs: one checked build for every platform it supports.
