@@ -129,7 +129,7 @@ def main(argv):
     if doc.get("kind") != "app":
         err("kind", "must be 'app'")
     if not isinstance(doc.get("version"), str):
-        err("version", "must be a quoted string such as '0.4.0'")
+        err("version", "must be a quoted string such as '0.7.0'")
     app = doc.get("app") or {}
     mode = app.get("mode")
     if mode not in MODES:

@@ -2,7 +2,9 @@
 
 `${CLAUDE_PLUGIN_ROOT}` is not filled in inside this file. It means the plugin folder, the one that holds `skills/` and `scripts/`: use its absolute path, as in the skill that sent you here.
 
-Every Dify app needs at least one active LLM. A new self-hosted server has none, and a Cloud workspace can run out of trial credits. Check before building, and if there is none, tell the user plainly instead of continuing.
+An app needs an active LLM when it has a node that calls one: LLM, agent, question classifier or parameter extractor. A workflow built only from other nodes (code, HTTP request, template, if-else and so on) runs without any model. Knowledge bases with high-quality indexing need an embedding model, which is a separate check.
+
+A new self-hosted server has no model, and a Cloud workspace can run out of trial credits. Check before building. If there is none and the app needs one, tell the user plainly instead of continuing. If the app needs none, say so in one line and build it; do not ask for a provider.
 
 ## Check
 
@@ -10,7 +12,7 @@ Every Dify app needs at least one active LLM. A new self-hosted server has none,
 
 ## Tell the user
 
-Say in two or three lines: the workspace has no model set up yet, so apps can't run; Dify needs a model provider and that provider's API key; the key is entered once and stays in their Dify. Then ask which provider they have a key for, and list the common ones: OpenAI, Anthropic, Google Gemini, DeepSeek, Tongyi (Qwen), Zhipu, Moonshot, Azure OpenAI, or a self-hosted / OpenAI-compatible endpoint (Ollama, vLLM). Cloud users who still have trial credits can skip this.
+Say in two or three lines: the workspace has no model set up yet, so apps that use AI can't run (workflows without AI steps can); Dify needs a model provider and that provider's API key; the key is entered once and stays in their Dify. Then ask which provider they have a key for, and list the common ones: OpenAI, Anthropic, Google Gemini, DeepSeek, Tongyi (Qwen), Zhipu, Moonshot, Azure OpenAI, or a self-hosted / OpenAI-compatible endpoint (Ollama, vLLM). Cloud users who still have trial credits can skip this.
 
 **Never ask for the key in the chat**, and never put it in a file in the working folder.
 

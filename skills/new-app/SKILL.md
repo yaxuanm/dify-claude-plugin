@@ -16,7 +16,7 @@ Talk to the user in the language of their latest request, from the first reply t
 
 ## 0. Connection
 
-Use the connection the `setup` skill made in this session. If there is none yet, run the `setup` skill first, then come back; if the user has no Dify at all, it explains how to get one. Before writing the spec, check that the workspace has an active LLM as in `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/models.md`; if it has none, say so and help the user add one first. Building without a connection gives a worse app, because only a signed-in session can see the workspace's models, plugins and knowledge bases.
+Use the connection the `setup` skill made in this session. If there is none yet, run the `setup` skill first, then come back; if the user has no Dify at all, it explains how to get one. Before writing the spec, check that the workspace has an active LLM as in `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/models.md`; if it has none and the app needs one, say so and help the user add one first. A workflow with no model node does not need one: build it. Building without a connection gives a worse app, because only a signed-in session can see the workspace's models, plugins and knowledge bases.
 
 If there can be no connection (the server has no official API, `path` is `upgrade` in `detect`, or the user will not sign in), follow **Offline: app.yml only** below.
 

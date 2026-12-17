@@ -49,5 +49,28 @@ class QaFixes(unittest.TestCase):
             self.assertEqual((report["workspace"] or {}).get("name"), name)
 
 
+class NoModelAndTemplateVersion(unittest.TestCase):
+    """Fixes from an external tester's run on v0.8.1."""
+
+    def report(self, signed_in, count):
+        r = {"signed_in": signed_in, "models": {"active_count": count}, "problems": [], "notes": []}
+        doctor.note_no_model(r)
+        return r
+
+    def test_no_llm_is_a_note_not_a_problem(self):
+        r = self.report(True, 0)
+        self.assertEqual(r["problems"], [])
+        self.assertEqual(len(r["notes"]), 1)
+        self.assertIn("without model nodes run", r["notes"][0])
+
+    def test_no_note_with_models_or_when_unknown(self):
+        for signed_in, count in ((True, 3), (True, None), (False, 0)):
+            self.assertEqual(self.report(signed_in, count)["notes"], [])
+
+    def test_templates_use_the_current_dsl_version(self):
+        for path in sorted((ROOT / "skills/new-app/templates").glob("*.yml")):
+            self.assertIn("\nversion: 0.7.0\n", path.read_text(encoding="utf-8"), path.name)
+
+
 if __name__ == "__main__":
     unittest.main()

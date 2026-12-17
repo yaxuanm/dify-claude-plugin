@@ -132,11 +132,19 @@ def check_workspace(report, difyctl, resume, resume_error):
                         "active_not_shown": max(0, models["active_count"] - len(shown))}
 
 
+def note_no_model(report):
+    """No active LLM is a note, not a problem: workflows without model nodes (code, HTTP, template) run without one."""
+    if report["signed_in"] and report["models"].get("active_count") == 0:
+        report["notes"].append("the workspace has no active LLM. Workflows without model nodes run as they are; chatbots, agents "
+                               "and workflows with an LLM, question-classifier or parameter-extractor node need a model provider "
+                               "first. To add one, follow skills/setup/references/models.md")
+
+
 def main():
     server_arg = sys.argv[1] if len(sys.argv) > 1 else None
     report = {"plugin_version": None, "difyctl": None, "server": None, "path": None,
               "signed_in": False, "account": None, "workspace": None,
-              "models": {"active_count": None, "active": []}, "problems": [], "runtime": None,
+              "models": {"active_count": None, "active": []}, "problems": [], "notes": [], "runtime": None,
               "old_keys_file": None}
     problems = report["problems"]
 
@@ -233,10 +241,7 @@ def main():
         problems.append(f"difyctl {cver} is older than the version this plugin is tested with ({difyctl_setup.PIN}): "
                         "run /dify:setup, or scripts/difyctl_setup.py install, to upgrade")
 
-    if report["signed_in"] and report["models"].get("active_count") == 0:
-        problems.append("the workspace has no active LLM, so apps cannot run: add a model provider now. Claude installs the "
-                        "provider's official plugin (for OpenAI: langgenius/openai) and you type its API key in your own terminal; "
-                        "follow skills/setup/references/models.md")
+    note_no_model(report)
 
     # Versions before 0.8.0 saved app and Knowledge API keys here. The plugin no longer reads it.
     old = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", pathlib.Path.home() / ".config")) / "dify-claude-plugin" / "keys.json"
