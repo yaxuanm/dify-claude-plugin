@@ -15,7 +15,7 @@ Use this when no Dify server is reachable from here. When difyctl works, the ser
 
 Start from `templates/workflow-llm.yml` (mode `workflow`) or `templates/chatflow-llm.yml` (mode `advanced-chat`). Keep `kind: app`, `version`, `dependencies: []`, `features`, `environment_variables` and `conversation_variables` as they are unless the spec needs them.
 
-`version: 0.4.0` imports on current Dify Cloud and self-hosted servers; a server newer than the file migrates it. Do not raise it.
+`version: 0.7.0` is the DSL version of Dify 1.16 and later, Dify Cloud included. Do not change it for those: a file with an older minor version imports with a warning that lists nothing, and a newer one waits for a confirmation. Only when the user says their server is older than 1.16, write `0.4.0`.
 
 ## Nodes and edges
 

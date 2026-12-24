@@ -71,7 +71,7 @@ To switch server or account, sign out and run this skill again.
 
 ## 3. Check for a model
 
-Check that the workspace has at least one active LLM, following [`references/models.md`](references/models.md). If it has none, tell the user and help them add one before handing off; do not leave them to find out when the first app fails.
+Check that the workspace has at least one active LLM, following [`references/models.md`](references/models.md). If it has none, tell the user that apps with AI steps need one (workflows without them run as they are) and offer to help add one before handing off; do not leave them to find out when the first app fails. If they don't want one now, setup is still complete.
 
 ## 4. Confirm and hand off
 

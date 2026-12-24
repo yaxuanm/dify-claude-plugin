@@ -33,4 +33,6 @@ Before you write the report, look at the words the user typed, above and earlier
 - Models: how many active LLMs, and the first few by name.
 - If `old_keys_file` is set: a file of API keys saved by plugin versions before 0.8.0 is still on this computer. The plugin no longer uses it; the user can delete it (give the path). Do not delete it yourself.
 
-Then list each entry in `problems` with its fix, most important first. Offer to run the fix (usually `/dify:setup`), but do not run it unasked. When the problem is no active LLM, offer to add a model provider right here, and on a yes follow `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/models.md`; do not send the user to `/dify:setup` for it. If `problems` is empty, say everything is ready and suggest `/dify:new-app`.
+Then list each entry in `problems` with its fix, most important first. Offer to run the fix (usually `/dify:setup`), but do not run it unasked. If `problems` is empty, say everything is ready and suggest `/dify:new-app`.
+
+Then mention each entry in `notes` in a line: it is information, not a fault, and does not stop the plugin from working. When the note is no active LLM, do not say that apps cannot run: workflows without model nodes can. Offer to add a model provider right here, and on a yes follow `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/models.md`; do not send the user to `/dify:setup` for it.
